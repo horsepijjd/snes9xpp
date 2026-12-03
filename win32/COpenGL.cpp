@@ -135,14 +135,15 @@ bool COpenGL::Initialize(HWND hWnd)
 	glClear(GL_COLOR_BUFFER_BIT);
 	SwapBuffers(hDC);
 
-	if (ogl_GetMajorVersion() >= 3 && !Settings.AutoDisplayMessages)
+	if (ogl_GetMajorVersion() >= 3 && !WinMessagesInImage())
 	{
 		auto defaults = S9xImGuiGetDefaults();
 		defaults.font_size = GUI.OSDSize;
 		defaults.spacing = static_cast<int>(defaults.font_size / 2.4);
 		S9xImGuiInit(&defaults);
 		ImGui_ImplOpenGL3_Init();
-		Settings.DisplayIndicators = true;
+		if (!GUI.AVICaptureClean || !Settings.AutoDisplayMessages)
+			Settings.DisplayIndicators = true;
 	}
 
 	initDone = true;

@@ -72,9 +72,10 @@ bool CVulkan::Initialize(HWND hWnd)
 
     context->swapchain->set_vsync(GUI.Vsync);
 
-    if (!Settings.AutoDisplayMessages)
+    if (!WinMessagesInImage())
     {
-        Settings.DisplayIndicators = true;
+        if (!GUI.AVICaptureClean || !Settings.AutoDisplayMessages)
+            Settings.DisplayIndicators = true;
         InitImGui();
     }
 

@@ -30,7 +30,6 @@ void S9xChatReceiveOffline();
 #ifdef __WIN32__
 #include <windows.h>
 
-bool S9xChatInputCanOpen(void);
 bool S9xChatInputOpen(bool swallow_char);
 void S9xChatInputClose(void);
 bool S9xChatInputWantsKeyboardCapture(void);

@@ -87,7 +87,7 @@ static bool S9xChatInputMessageHasContent(const std::string &message)
 	return false;
 }
 
-bool S9xChatInputCanOpen(void)
+static bool S9xChatInputCanOpen(void)
 {
 #ifdef NETPLAY_SUPPORT
 	if (Settings.NetPlay && NetPlay.Connected)

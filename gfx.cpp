@@ -22,6 +22,10 @@
 
 #include <algorithm>
 
+#if defined(__WIN32__) && !defined(SNES9X_QT) && !defined(__LIBRETRO__)
+bool WinMessagesInImage();
+#endif
+
 extern struct SCheatData		Cheat;
 extern struct SLineData			LineData[240];
 extern struct SLineMatrixData	LineMatrixData[240];
@@ -230,7 +234,11 @@ void S9xEndScreenRefresh (void)
 			if (Settings.TakeScreenshot)
 				S9xDoScreenshot(IPPU.RenderedScreenWidth, IPPU.RenderedScreenHeight);
 
+#if defined(__WIN32__) && !defined(SNES9X_QT) && !defined(__LIBRETRO__)
+			if (WinMessagesInImage())
+#else
 			if (Settings.AutoDisplayMessages)
+#endif
 				S9xDisplayMessages(GFX.Screen, GFX.RealPPL, IPPU.RenderedScreenWidth, IPPU.RenderedScreenHeight, 1);
 
 			S9xDeinitUpdate(IPPU.RenderedScreenWidth, IPPU.RenderedScreenHeight);

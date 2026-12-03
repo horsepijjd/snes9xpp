@@ -21,6 +21,7 @@
 #include "COpenGL.h"
 #include "CVulkan.h"
 #include "IS9xDisplayOutput.h"
+#include "snes9x_imgui.h"
 
 #include "../filter/hq2x.h"
 #include "../filter/2xsai.h"
@@ -89,8 +90,36 @@ void WinRefreshDisplay(void)
 
 	SelectRenderMethod ();
 
-	S9xDisplayOutput->Render(Src);
+	if (GUI.AVICaptureClean && !S9xImGuiRunning())
+	{
+		// Legacy display drivers can draw the overlay on a preview copy.
+		static std::vector<uint16> preview;
+		preview = GFX.ScreenBuffer;
+		auto *screen = GFX.Screen;
+		auto *surface = Src.Surface;
+		GFX.Screen = preview.data() + (screen - GFX.ScreenBuffer.data());
+		CheckOverscanOffset();
+		S9xDisplayMessages(GFX.Screen, GFX.RealPPL, IPPU.RenderedScreenWidth, IPPU.RenderedScreenHeight, 1);
+		S9xDisplayOutput->Render(Src);
+		GFX.Screen = screen;
+		Src.Surface = surface;
+	}
+	else
+		S9xDisplayOutput->Render(Src);
 	GUI.FlipCounter++;
+}
+
+bool WinMessagesInImage()
+{
+	return Settings.AutoDisplayMessages && !GUI.AVICaptureClean;
+}
+
+void WinSetAVICaptureClean(bool enabled)
+{
+	const bool previous = WinMessagesInImage();
+	GUI.AVICaptureClean = enabled;
+	if (GUI.hWnd && previous != WinMessagesInImage())
+		WinDisplayReset();
 }
 
 void WinChangeWindowSize(unsigned int newWidth, unsigned int newHeight)
@@ -926,10 +955,9 @@ void ConvertDepth (SSurface *src, SSurface *dst, RECT *srect)
 }
 
 /* Depth conversion functions end */
-#include "snes9x_imgui.h"
 void S9xWinDisplayString(const char *string, int linesFromBottom, int pixelsFromLeft, bool allowWrap, int type)
 {
-	if (S9xImGuiRunning() && !Settings.AutoDisplayMessages)
+	if (S9xImGuiRunning() && !WinMessagesInImage())
 	{
 		return;
 	}

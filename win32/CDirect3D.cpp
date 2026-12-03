@@ -141,14 +141,15 @@ bool CDirect3D::Initialize(HWND hWnd)
 
 	init_done = true;
 
-	if (!Settings.AutoDisplayMessages)
+	if (!WinMessagesInImage())
 	{
 		auto defaults = S9xImGuiGetDefaults();
 		defaults.font_size = GUI.OSDSize;
 		defaults.spacing = (int)(defaults.font_size / 2.4);
 		S9xImGuiInit(&defaults);
 		ImGui_ImplDX9_Init(pDevice);
-		Settings.DisplayIndicators = true;
+		if (!GUI.AVICaptureClean || !Settings.AutoDisplayMessages)
+			Settings.DisplayIndicators = true;
 	}
 
 	ApplyDisplayChanges();

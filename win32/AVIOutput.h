@@ -26,7 +26,7 @@ void AVISetSoundFormat(const WAVEFORMATEX* wave_format, struct AVIFile* avi_out)
 
 enum AviBeginResult { AVI_BEGIN_FAILED, AVI_BEGIN_CANCELLED, AVI_BEGIN_STARTED };
 enum AviBeginResult AVIBegin(const TCHAR* filename, struct AVIFile* avi_out, HWND parent,
-                             bool compensate_mp3_delay, bool compensate_all_delays);
+                             bool opendml, bool acm_compression, bool use_dwstart);
 
 // get the format in use from an already existing avi output object
 // returns 1 if successful, 0 otherwise
@@ -35,8 +35,8 @@ int AVIGetSoundFormat(const struct AVIFile* avi_out, const WAVEFORMATEX** ppForm
 
 // write video frames and sound samples to an avi output object
 // that's been successfully Begun()
-void AVIAddVideoFrame(void* bitmap_data, struct AVIFile* avi_out);
-void AVIAddSoundSamples(void* sound_data, const int num_samples, struct AVIFile* avi_out);
+bool AVIAddVideoFrame(void* bitmap_data, struct AVIFile* avi_out);
+bool AVIAddSoundSamples(void* sound_data, const int num_samples, struct AVIFile* avi_out);
 
 // when done writing, close and delete the object with this
 bool AVIClose(struct AVIFile** avi_out);

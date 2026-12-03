@@ -163,7 +163,7 @@ AviAcmEncoder::~AviAcmEncoder()
         acmStreamClose(stream, 0);
 }
 
-MMRESULT AviAcmEncoder::choose(const WAVEFORMATEX &pcm, HWND parent, bool compensate_mp3_delay, bool compensate_all_delays)
+MMRESULT AviAcmEncoder::choose(const WAVEFORMATEX &pcm, HWND parent)
 {
     DWORD capacity = 0;
     const auto result = acmMetrics(nullptr, ACM_METRIC_MAX_SIZE_FORMAT, &capacity);
@@ -193,16 +193,14 @@ MMRESULT AviAcmEncoder::choose(const WAVEFORMATEX &pcm, HWND parent, bool compen
             return choice;
         if (selected->wFormatTag == WAVE_FORMAT_PCM)
             selected->cbSize = 0;
-        const bool compensate = compensate_all_delays ||
-                                (compensate_mp3_delay && selected->wFormatTag == WAVE_FORMAT_MPEGLAYER3);
-        if (sizeof(*selected) + selected->cbSize <= buffer.size() && open(pcm, *selected, compensate))
+        if (sizeof(*selected) + selected->cbSize <= buffer.size() && open(pcm, *selected))
             return MMSYSERR_NOERROR;
         MessageBox(parent, TEXT("ACM could not open the selected audio format for this recording."),
                    dialog.pszTitle, MB_OK | MB_ICONWARNING);
     }
 }
 
-bool AviAcmEncoder::open(const WAVEFORMATEX &pcm, WAVEFORMATEX &selected, bool compensate_delay)
+bool AviAcmEncoder::open(const WAVEFORMATEX &pcm, WAVEFORMATEX &selected)
 {
     if (!selected.nBlockAlign || !selected.nAvgBytesPerSec || selected.nChannels != pcm.nChannels ||
         selected.nSamplesPerSec != pcm.nSamplesPerSec)
@@ -229,7 +227,7 @@ bool AviAcmEncoder::open(const WAVEFORMATEX &pcm, WAVEFORMATEX &selected, bool c
                             selected.wBitsPerSample == pcm.wBitsPerSample && selected.nBlockAlign == pcm.nBlockAlign;
     codec_delay = 0;
     pcm_sample_size = pcm.nBlockAlign;
-    if (compensate_delay && !direct_pcm)
+    if (!direct_pcm)
     {
         const auto byte_clock_samples = (std::uint64_t(selected.nBlockAlign) * pcm.nSamplesPerSec +
                                          selected.nAvgBytesPerSec / 2) / selected.nAvgBytesPerSec;
@@ -239,12 +237,11 @@ bool AviAcmEncoder::open(const WAVEFORMATEX &pcm, WAVEFORMATEX &selected, bool c
     }
     if (!direct_pcm)
     {
-        WAVEFORMATEX source = pcm;
-        HACMSTREAM conversion = nullptr;
-        if (acmStreamOpen(&conversion, nullptr, &source, &selected, nullptr, 0, 0,
+        input_format = pcm;
+        codec_format.assign(format, format + sizeof(selected) + selected.cbSize);
+        if (acmStreamOpen(&stream, nullptr, &input_format, reinterpret_cast<WAVEFORMATEX *>(codec_format.data()), nullptr, 0, 0,
                           ACM_STREAMOPENF_NONREALTIME) != MMSYSERR_NOERROR)
             return false;
-        stream = conversion;
     }
 
     input_block = pcm.nBlockAlign;
@@ -276,6 +273,20 @@ bool AviAcmEncoder::open(const WAVEFORMATEX &pcm, WAVEFORMATEX &selected, bool c
         output.suggested_size = std::max<DWORD>(output.suggested_size, alignment);
     }
     return true;
+}
+
+bool AviAcmEncoder::restart()
+{
+    pending.clear();
+    encoded.clear();
+    started = false;
+    if (!stream)
+        return true;
+    if (acmStreamClose(stream, 0) != MMSYSERR_NOERROR)
+        return false;
+    stream = nullptr;
+    return acmStreamOpen(&stream, nullptr, &input_format, reinterpret_cast<WAVEFORMATEX *>(codec_format.data()),
+                         nullptr, 0, 0, ACM_STREAMOPENF_NONREALTIME) == MMSYSERR_NOERROR;
 }
 
 bool AviAcmEncoder::append(const void *pcm, std::size_t size, AviWriter &writer)

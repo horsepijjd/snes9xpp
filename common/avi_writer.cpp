@@ -124,7 +124,7 @@ void AviWriter::stream_header(int stream, const AviStream &format, int width, in
     dword(0); // initial frames
     dword(format.scale);
     dword(format.rate);
-    dword(0); // start
+    dword(format.start);
     track.length = position();
     dword(0);
     dword(format.suggested_size);
@@ -139,6 +139,12 @@ void AviWriter::stream_header(int stream, const AviStream &format, int width, in
     const auto format_chunk = chunk(AviTag('s', 't', 'r', 'f'));
     write(format.format.data(), format.format.size());
     finish_chunk(format_chunk);
+
+    if (!opendml)
+    {
+        finish_chunk(list);
+        return;
+    }
 
     // Each superindex entry references one RIFF segment's standard index.
     const auto superindex = chunk(AviTag('i', 'n', 'd', 'x'));
@@ -159,7 +165,7 @@ void AviWriter::stream_header(int stream, const AviStream &format, int width, in
 }
 
 bool AviWriter::open(FILE *output, int width, int height, const AviStream &video,
-                     const AviStream *audio, std::uint32_t riff_limit)
+                     const AviStream *audio, std::uint32_t riff_limit, bool use_opendml)
 {
     close();
     file = output;
@@ -175,6 +181,7 @@ bool AviWriter::open(FILE *output, int width, int height, const AviStream &video
     }
     failed = false;
     first_riff = true;
+    opendml = use_opendml;
     tracks = {};
     entries.clear();
     track_count = audio ? 2 : 1;
@@ -204,14 +211,17 @@ bool AviWriter::open(FILE *output, int width, int height, const AviStream &video
     if (audio)
         stream_header(1, *audio, width, height);
 
-    const auto odml = chunk(list_tag);
-    dword(AviTag('o', 'd', 'm', 'l'));
-    const auto extended = chunk(AviTag('d', 'm', 'l', 'h'));
-    total_frames = position();
-    const std::uint8_t zeros[248]{};
-    write(zeros, sizeof(zeros));
-    finish_chunk(extended);
-    finish_chunk(odml);
+    if (opendml)
+    {
+        const auto odml = chunk(list_tag);
+        dword(AviTag('o', 'd', 'm', 'l'));
+        const auto extended = chunk(AviTag('d', 'm', 'l', 'h'));
+        total_frames = position();
+        const std::uint8_t zeros[248]{};
+        write(zeros, sizeof(zeros));
+        finish_chunk(extended);
+        finish_chunk(odml);
+    }
     finish_chunk(headers);
 
     movi = chunk(list_tag);
@@ -236,7 +246,7 @@ void AviWriter::begin_segment()
 void AviWriter::finish_segment()
 {
     const auto base = movi + 4;
-    for (int stream = 0; stream < track_count; stream++)
+    for (int stream = 0; opendml && stream < track_count; stream++)
     {
         auto &track = tracks[stream];
         if (!track.segment_packets)
@@ -307,7 +317,7 @@ bool AviWriter::append(unsigned stream, const void *data, std::uint32_t size, bo
 
     auto offset = position();
     const auto index_bytes = (entries.size() + 1) * (first_riff ? 24 : 8) + 80;
-    if (!entries.empty() && std::uint64_t(offset - riff_begin) + size + index_bytes > segment_limit)
+    if (opendml && !entries.empty() && std::uint64_t(offset - riff_begin) + size + index_bytes > segment_limit)
     {
         finish_segment();
         for (int i = 0; i < track_count; i++)
@@ -348,16 +358,30 @@ bool AviWriter::audio(const void *data, std::uint32_t size)
     return append(1, data, size, true);
 }
 
+bool AviWriter::legacy_split_due(std::uint32_t next_video_size) const
+{
+    if (!good() || opendml || !tracks[0].units)
+        return false;
+#ifdef _WIN32
+    const auto bytes = _ftelli64(file);
+#else
+    const auto bytes = ftello(file);
+#endif
+    return bytes >= 0 && std::uint64_t(bytes) + next_video_size + entries.size() * 16 >= segment_limit;
+}
+
 bool AviWriter::close()
 {
     if (!file)
         return !failed;
     finish_segment();
-    patch(total_frames, tracks[0].units);
+    if (opendml)
+        patch(total_frames, tracks[0].units);
     for (int i = 0; i < track_count; i++)
     {
         patch(tracks[i].length, tracks[i].units);
-        patch(tracks[i].index_count, tracks[i].indexes);
+        if (opendml)
+            patch(tracks[i].index_count, tracks[i].indexes);
     }
     const auto result = std::fclose(file);
     file = nullptr;

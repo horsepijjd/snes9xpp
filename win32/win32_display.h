@@ -29,6 +29,8 @@ void RestoreGUIDisplay ();
 void RestoreSNESDisplay ();
 void WinChangeWindowSize(unsigned int newWidth, unsigned int newHeight);
 bool WinDisplayReset(void);
+bool WinMessagesInImage();
+void WinSetAVICaptureClean(bool enabled);
 void WinDisplayApplyChanges();
 RECT CalculateDisplayRect(unsigned int sourceWidth,unsigned int sourceHeight,
 						  unsigned int displayWidth,unsigned int displayHeight);

@@ -1172,10 +1172,7 @@ void DoAVIOpen(const TCHAR* filename)
 {
 	// close current instance
 	if(GUI.AVIOut)
-	{
-		AVIClose(&GUI.AVIOut);
-		GUI.AVIOut = NULL;
-	}
+		DoAVIClose(0);
 	
 	pre_avi_soundsync = Settings.SoundSync;
 	pre_avi_soundinputrate = Settings.SoundInputRate;
@@ -1237,8 +1234,8 @@ void DoAVIOpen(const TCHAR* filename)
 		AVISetSoundFormat(&wfx, GUI.AVIOut);
 	}
 
-	const auto result = AVIBegin(filename, GUI.AVIOut, GUI.hWnd, GUI.AVICompensateMP3Delay,
-	                             GUI.AVICompensateAllCodecDelays);
+	const auto result = AVIBegin(filename, GUI.AVIOut, GUI.hWnd, GUI.AVIOpenDML,
+	                            GUI.AVIACMCompression, GUI.AVIUseDwStart);
 	if(result != AVI_BEGIN_STARTED)
 	{
 		DoAVIClose(result == AVI_BEGIN_CANCELLED ? 0 : 2);
@@ -1253,6 +1250,7 @@ void DoAVIOpen(const TCHAR* filename)
 	// init buffers
 	avi_buffer = new uint8[avi_image_size];
 	avi_sound_buffer = new uint8[(int) ceil(avi_sound_samples_per_update) * avi_sound_bytes_per_sample];
+	WinSetAVICaptureClean(GUI.AVIExcludeGUI);
 }
 
 void DoAVIClose(int reason)
@@ -1264,6 +1262,7 @@ void DoAVIClose(int reason)
 
 	const bool closed = AVIClose(&GUI.AVIOut);
 	GUI.AVIOut = NULL;
+	WinSetAVICaptureClean(false);
 
 	delete [] avi_buffer;
 	delete [] avi_sound_buffer;
@@ -1284,6 +1283,9 @@ void DoAVIClose(int reason)
 	case 2:
 		// create AVI failed
 		S9xMessage(S9X_INFO, S9X_AVI_INFO, AVI_CREATION_FAILED);
+		break;
+	case 3:
+		S9xMessage(S9X_ERROR, S9X_AVI_INFO, "Could not write AVI data or open the next recording part.");
 		break;
 	default:
 		if (!closed)
@@ -1324,7 +1326,11 @@ void DoAVIVideoFrame()
 		BuildAVIVideoFrame1X();
 
 	// write to AVI
-	AVIAddVideoFrame(avi_buffer, GUI.AVIOut);
+	if (!AVIAddVideoFrame(avi_buffer, GUI.AVIOut))
+	{
+		DoAVIClose(3);
+		return;
+	}
 
 	// generate sound
 	if(pwfex)
@@ -1346,7 +1352,8 @@ void DoAVIVideoFrame()
             AviRetimeStereo(input.data(), input.size() / stereo_multiplier,
                             reinterpret_cast<int16 *>(avi_sound_buffer), samples);
         }
-        AVIAddSoundSamples(avi_sound_buffer, samples, GUI.AVIOut);
+        if (!AVIAddSoundSamples(avi_sound_buffer, samples, GUI.AVIOut))
+            DoAVIClose(3);
 	}
 
     if (!AVIGetVideoFormat(GUI.AVIOut, nullptr))

@@ -416,6 +416,32 @@ static void ResetServerTimer();
 static bool loadingROMForKaillera = false;
 static bool startingMovie = false;
 static bool autoMovieAVIRecording = false;
+
+static INT_PTR CALLBACK DlgAdvancedAVIOptions(HWND dialog, UINT message, WPARAM wParam, LPARAM) {
+  const struct {
+    int control;
+    bool &setting;
+  } options[] = {{IDC_AVI_OPENDML, GUI.AVIOpenDML},
+                 {IDC_AVI_ACM_COMPRESSION, GUI.AVIACMCompression},
+                 {IDC_AVI_DWSTART, GUI.AVIUseDwStart},
+                 {IDC_AVI_EXCLUDE_GUI, GUI.AVIExcludeGUI}};
+  if (message == WM_INITDIALOG) {
+    for (const auto &option : options)
+      CheckDlgButton(dialog, option.control, option.setting ? BST_CHECKED : BST_UNCHECKED);
+    return TRUE;
+  }
+  if (message == WM_COMMAND && LOWORD(wParam) == IDOK) {
+    for (const auto &option : options)
+      option.setting = IsDlgButtonChecked(dialog, option.control) == BST_CHECKED;
+    EndDialog(dialog, IDOK);
+    return TRUE;
+  }
+  if (message == WM_COMMAND && LOWORD(wParam) == IDCANCEL) {
+    EndDialog(dialog, IDCANCEL);
+    return TRUE;
+  }
+  return FALSE;
+}
 static bool autoMovieAVIRestoreTurbo = false;
 
 static void BuildAutoMovieAviPath(const TCHAR *moviePath,
@@ -1789,6 +1815,11 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       else
         PostMessage(GUI.hWnd, WM_COMMAND, ID_FILE_STOP_AVI, NULL);
       break;
+    case ID_FILE_ADVANCED_AVI_OPTIONS:
+      RestoreGUIDisplay();
+      DialogBox(g_hInst, MAKEINTRESOURCE(IDD_ADVANCED_AVI_OPTIONS), hWnd, DlgAdvancedAVIOptions);
+      RestoreSNESDisplay();
+      break;
     case ID_FILE_WRITE_AVI: {
       RestoreGUIDisplay(); // exit DirectX
       OPENFILENAME ofn{};
@@ -2245,10 +2276,6 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       DialogBox(g_hInst, MAKEINTRESOURCE(IDD_KAILLERA_OPTIONS), hWnd,
                 DlgKailleraOptions);
       RestoreSNESDisplay();
-      break;
-    case ID_NETPLAY_SEND_CHAT:
-      if (!S9xKailleraOpenChat(false))
-        S9xChatInputOpen(false);
       break;
     case ID_NETPLAY_CHAT_OPTIONS:
       if (S9xWinMatterbridgeCanConfigure()) {
@@ -4122,8 +4149,6 @@ static void CheckMenuStates() {
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_KAILLERA_OPTIONS, FALSE, &mii);
   mii.fState = S9xWinMatterbridgeCanConfigure() ? 0 : MFS_DISABLED;
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_CHAT_OPTIONS, FALSE, &mii);
-  mii.fState = (S9xChatInputCanOpen() || S9xKailleraIsActive()) ? 0 : MFS_DISABLED;
-  SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_SEND_CHAT, FALSE, &mii);
   mii.fState = (S9xKailleraIsActive() || Settings.NetPlay) ? MFS_DISABLED : 0;
   SetMenuItemInfo(GUI.hMenu, ID_EMULATION_HACKS, FALSE, &mii);
 
@@ -8940,8 +8965,9 @@ INT_PTR CALLBACK DlgFunky(HWND hDlg, UINT msg, WPARAM wParam, LPARAM lParam) {
           GFX.InfoString = "Test message!";
           GFX.InfoStringTimeout = 1;
         }
-        S9xDisplayMessages(GFX.Screen, GFX.RealPPL, IPPU.RenderedScreenWidth,
-                           IPPU.RenderedScreenHeight, 1);
+        if (WinMessagesInImage())
+          S9xDisplayMessages(GFX.Screen, GFX.RealPPL, IPPU.RenderedScreenWidth,
+                             IPPU.RenderedScreenHeight, 1);
         EnableWindow(GetDlgItem(hDlg, IDC_MESSAGES_SCALE), FALSE);
       } else {
         EnableWindow(GetDlgItem(hDlg, IDC_MESSAGES_SCALE), TRUE);

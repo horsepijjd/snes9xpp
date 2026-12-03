@@ -19,6 +19,7 @@ struct AviStream
     std::uint32_t sample_size = 0;
     std::uint32_t suggested_size = 0;
     std::vector<std::uint8_t> format;
+    std::uint32_t start = 0;
 };
 
 class AviWriter
@@ -31,12 +32,13 @@ public:
 
     // Takes ownership of the file, including on failure.
     bool open(FILE *file, int width, int height, const AviStream &video, const AviStream *audio,
-              std::uint32_t riff_limit = 1024u * 1024 * 1024);
+              std::uint32_t riff_limit = 1024u * 1024 * 1024, bool use_opendml = true);
     bool video(const void *data, std::uint32_t size, bool keyframe = true);
     bool audio(const void *data, std::uint32_t size);
     bool close();
     bool good() const { return file && !failed; }
     std::uint32_t video_frames() const { return tracks[0].units; }
+    bool legacy_split_due(std::uint32_t next_video_size) const;
 
 private:
     using Offset = std::int64_t;
@@ -65,6 +67,7 @@ private:
     FILE *file = nullptr;
     bool failed = false;
     bool first_riff = true;
+    bool opendml = true;
     int track_count = 0;
     std::uint32_t segment_limit = 0;
     Offset riff_begin = 0;

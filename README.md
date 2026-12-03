@@ -39,7 +39,7 @@ channel = "api"
 
 With a game loaded, open **Netplay → Chat Options** on Windows, macOS, or the Unix Qt build. On GTK, use **File → Netplay Options → Chat Options**. If you are hosting TCP netplay on Windows or GTK, open it once the room is running. Enter the API base URL, the gateway's name, and the API account's token if configured. Enable Matterbridge and choose **Apply**. Use HTTPS for a remote API that requires a token.
 
-Use **Send Chat** in the Netplay menu or **File → Send Netplay Chat** on GTK. Every player in a hosted TCP room uses their usual game chat. Their messages reach the external channels under their player names, and replies appear in the game chat with a `[Matterbridge]` label. The URL and gateway are saved across restarts. The token stays in memory, and bridging must be enabled for each offline or hosted session.
+On Windows, use the chat hotkey. On GTK, use **File → Send Netplay Chat**. On Qt and macOS, use **Netplay → Send Chat**. Every player in a hosted TCP room uses their usual game chat. Their messages reach the external channels under their player names, and replies appear in the game chat with a `[Matterbridge]` label. The URL and gateway are saved across restarts. The token stays in memory, and bridging must be enabled for each offline or hosted session.
 
 ## Non-Windows ports
 
@@ -76,17 +76,23 @@ the Display settings, and libretro exposes it as a core option. Unix/X11 accepts
 in a matching `.chat` file.
 
 Recordings and exports use OpenDML to keep long captures in a single AVI file.
-Windows prompts for the video codec and opens the system ACM audio codec
-selector for recordings with sound. Choose PCM for uncompressed audio or
+Windows prompts for the video codec. When ACM Compression is enabled, it opens
+the system audio codec selector for recordings with sound. Choose PCM for uncompressed audio or
 an installed ACM encoder that accepts the recording's sample rate and channel count.
 MP3 and AC-3 availability depends on which encoders are installed for the
 32-bit or 64-bit application.
-AVI recording compensates for measurable delay in any selected ACM codec by
-default. It briefly holds the first video frame to align the picture with the
-encoded audio. To limit compensation to MP3, set
-`AVICompensateAllCodecDelays = false` in the `[Settings\Win]` section of
-`snes9x.conf`. To turn compensation off entirely, also set
-`AVICompensateMP3Delay = false`.
+
+On Windows, open **File → Advanced AVI Options** to configure the next recording.
+
+- **OpenDML** is on by default. Turn it off to split long captures into classic
+  AVI files near 2 GB. Subsequent files use names such as `game_part2.avi`.
+- **ACM Compression** is on by default. Turn it off to record PCM without opening
+  the audio codec selector.
+- **Use dwStart** is on by default. Measured codec delay is compensated using the
+  video stream's start time. Turn it off to hold the first frame instead.
+- **Don't add GUI to Image While Recording** is off by default. Turn it on to keep
+  on-screen text and indicators out of the AVI while showing them in the preview.
+
 GTK, Qt, and macOS let you toggle lossless PNG video and IMA ADPCM audio
 independently when exporting an SMV. Turn either option off to use raw video
 or PCM audio. On Unix/X11, add `-avi-raw-video` or `-avi-pcm-audio` to the
