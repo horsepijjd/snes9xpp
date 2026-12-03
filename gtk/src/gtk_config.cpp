@@ -131,6 +131,9 @@ int Snes9xConfig::load_defaults()
     ntsc_scanline_intensity = 1;
     scanline_filter_intensity = 0;
     Settings.BilinearFilter = false;
+    Settings.ChatPlaybackEnabled = true;
+    Settings.ForcedTextColorRGB = 0xffffff;
+    Settings.KailleraTransferSRAM = true;
     netplay_activated = false;
     netplay_server_up = false;
     netplay_is_server = false;
@@ -224,6 +227,20 @@ int Snes9xConfig::save_config_file()
     outbool("ChangeDisplayResolution", change_display_resolution, "Set the resolution in fullscreen mode");
     outbool("ScaleToFit", scale_to_fit, "Scale the image to fit the window size");
     outbool("ShowOverscanArea", overscan);
+    outbool("UseZSNESFont", Settings.UseZSNESFont);
+    outbool("UseOldCheatsFormat", Settings.UseOldCheatsFormat);
+    outbool("ForceTextColor", Settings.ForceTextColor);
+    outint("ForcedTextColorRGB", Settings.ForcedTextColorRGB);
+    outint("OutlineColorRGB", Settings.OutlineColorRGB);
+    outbool("RecordMovieChat", Settings.ChatRecordEnabled);
+    outbool("PlayMovieChat", Settings.ChatPlaybackEnabled);
+    outbool("HideNetplayChat", Settings.HideNetplayChat);
+    outbool("AutoRecordMovieOnLoad", Settings.AutoRecordMovieOnLoad);
+    outbool("AutoRecordNetplayMovie", Settings.AutoRecordNetplayMovie);
+    outbool("AutoStopMovieOnNetplayEnd", Settings.AutoStopMovieOnNetplayEnd);
+    outbool("AllowNetplaySRAMSave", Settings.AllowNetplaySRAMSave);
+    outbool("KailleraTransferSRAM", Settings.KailleraTransferSRAM);
+    outbool("KailleraDisableStateTransfer", Settings.KailleraDisableStateTransfer);
     outbool("MaintainAspectRatio", maintain_aspect_ratio, "Resize the screen to the proportions set by aspect ratio option");
     outbool("Multithreading", multithreading, "Apply filters using multiple threads");
     outbool("BilinearFilter", Settings.BilinearFilter, "Smoothes scaled image");
@@ -303,6 +320,7 @@ int Snes9xConfig::save_config_file()
     outint("LastUsedPort", netplay_last_port);
     outstring("LastUsedROM", netplay_last_rom);
     outstring("LastUsedHost", netplay_last_host);
+    outstring("Username", Settings.NetplayUsername);
 
     section = "Behavior";
     outbool("PauseEmulationWhenFocusLost", pause_emulation_on_switch);
@@ -455,6 +473,21 @@ int Snes9xConfig::load_config_file()
     inint("SoftwareScaleFilter", scale_method);
     inint("ScanlineFilterIntensity", scanline_filter_intensity);
     inbool("ShowOverscanArea", overscan);
+    Settings.ShowOverscan = overscan;
+    inbool("UseZSNESFont", Settings.UseZSNESFont);
+    inbool("UseOldCheatsFormat", Settings.UseOldCheatsFormat);
+    inbool("ForceTextColor", Settings.ForceTextColor);
+    inint("ForcedTextColorRGB", Settings.ForcedTextColorRGB);
+    inint("OutlineColorRGB", Settings.OutlineColorRGB);
+    inbool("RecordMovieChat", Settings.ChatRecordEnabled);
+    inbool("PlayMovieChat", Settings.ChatPlaybackEnabled);
+    inbool("HideNetplayChat", Settings.HideNetplayChat);
+    inbool("AutoRecordMovieOnLoad", Settings.AutoRecordMovieOnLoad);
+    inbool("AutoRecordNetplayMovie", Settings.AutoRecordNetplayMovie);
+    inbool("AutoStopMovieOnNetplayEnd", Settings.AutoStopMovieOnNetplayEnd);
+    inbool("AllowNetplaySRAMSave", Settings.AllowNetplaySRAMSave);
+    inbool("KailleraTransferSRAM", Settings.KailleraTransferSRAM);
+    inbool("KailleraDisableStateTransfer", Settings.KailleraDisableStateTransfer);
     inint("HiresEffect", hires_effect);
     inbool("ForceInvertedByteOrder", force_inverted_byte_order);
     inbool("Multithreading", multithreading);
@@ -526,6 +559,9 @@ int Snes9xConfig::load_config_file()
     inint("LastUsedPort", netplay_last_port);
     instr("LastUsedROM", netplay_last_rom);
     instr("LastUsedHost", netplay_last_host);
+    std::string username = "Player";
+    instr("Username", username);
+    snprintf(Settings.NetplayUsername, sizeof(Settings.NetplayUsername), "%s", username.c_str());
 
     section = "Behavior";
     inbool("PauseEmulationWhenFocusLost", pause_emulation_on_switch);

@@ -71,7 +71,6 @@ static const char *S9xNPClientDisplayName(int player);
 static void S9xNPFormatChatLine(char *buffer, size_t size, int player,
                                 const char *message);
 
-#ifdef __WIN32__
 static int S9xNPClientPlayerCount(void) {
   int count = 0;
 
@@ -118,6 +117,11 @@ static void S9xNPApplyHackSettingsFromServer(
     uint32 superfx_clock_multiplier, int overclock_mode,
     int interpolation_method, bool8 block_invalid_vram_access_master,
     bool8 separate_echo_buffer, int max_sprite_tiles_per_line) {
+  if (superfx_clock_multiplier < 1 || superfx_clock_multiplier > 1000 ||
+      overclock_mode < 0 || overclock_mode > 3 ||
+      interpolation_method < 0 || interpolation_method > 4 ||
+      max_sprite_tiles_per_line < 1 || max_sprite_tiles_per_line > 128)
+    return;
   Settings.SuperFXClockMultiplier = superfx_clock_multiplier;
   Settings.OverclockMode = overclock_mode;
   Settings.InterpolationMethod = interpolation_method;
@@ -150,6 +154,7 @@ static void S9xNPApplyHackSettingsFromServer(
   }
 }
 
+#ifdef __WIN32__
 static std::wstring S9xNPWideFromAnsi(const std::string &text) {
   if (text.empty())
     return std::wstring();
@@ -164,6 +169,7 @@ static std::wstring S9xNPWideFromAnsi(const std::string &text) {
     wide.pop_back();
   return wide;
 }
+#endif
 
 static bool S9xNPHasLoadedROM(void) {
   return Memory.ROM != NULL && Memory.CalculatedSize > 0;
@@ -171,13 +177,22 @@ static bool S9xNPHasLoadedROM(void) {
 
 static bool S9xNPShouldAutoRecordMovie(void) {
   return Settings.NetPlay && NetPlay.Connected && S9xNPHasLoadedROM() &&
-         KailleraConfig.AutoRecordMovie && S9xNPClientPlayerCount() >= 2;
+         S9xNPClientPlayerCount() >= 2 &&
+#ifdef __WIN32__
+         KailleraConfig.AutoRecordMovie;
+#else
+         Settings.AutoRecordNetplayMovie;
+#endif
 }
 
 static void S9xNPStopMovie(void) {
   if (S9xMovieActive()) {
+#ifdef __WIN32__
     PostMessage(GUI.hWnd, WM_NETPLAY_STOP_MOVIE, 0, 0);
     Sleep(0);
+#else
+    S9xMovieStop(false);
+#endif
   }
 }
 
@@ -189,11 +204,16 @@ static void S9xNPStartAutoMovie(uint8 opts) {
   if (!controller_mask)
     return;
 
+#ifdef __WIN32__
   std::wstring metadata = S9xNPWideFromAnsi(S9xNPClientMovieMetadataText());
   WinStartAutoMovieRecordingWithMetadata(
       controller_mask, opts, metadata.c_str(), (int)metadata.size());
-}
+#else
+  const auto names = S9xNPClientMovieMetadataText();
+  const std::wstring metadata(names.begin(), names.end());
+  S9xMovieAutoRecord(controller_mask, opts, metadata.c_str());
 #endif
+}
 
 unsigned long START = 0;
 
@@ -271,7 +291,7 @@ bool8 S9xNPConnect();
 
 bool8 S9xNPConnectToServer(const char *hostname, int port,
                            const char *rom_name) {
-  if (!S9xNPInitialise())
+  if (!hostname || !*hostname || port < 1 || port > 65535 || !S9xNPInitialise())
     return (FALSE);
 
   S9xNPDisconnect();
@@ -500,14 +520,22 @@ version of the protocol. Disconnecting.");
   if (NetPlay.Player > 1) {
     /* Non-P1 clients receive the server's SRAM; block disk saves so the
      * player's own save file is not overwritten by the session data. */
+#ifdef __WIN32__
     GUI.BlockSRAMSave = !KailleraConfig.NeverBlockSRAMSave;
+#else
+    Settings.BlockSRAMSave = !Settings.AllowNetplaySRAMSave;
+#endif
     strncpy(NetPlay.ClientNames[0], server_username,
             sizeof(NetPlay.ClientNames[0]) - 1);
     NetPlay.ClientNames[0][sizeof(NetPlay.ClientNames[0]) - 1] = 0;
   } else {
     /* P1 (server) uses their own SRAM; clear any block left from a prior
      * session. */
+#ifdef __WIN32__
     GUI.BlockSRAMSave = false;
+#else
+    Settings.BlockSRAMSave = false;
+#endif
   }
   delete[] data;
 
@@ -526,6 +554,10 @@ version of the protocol. Disconnecting.");
                                                   : NP_CLNT_READY);
   if (ready)
     NetPlay.ChatActive = TRUE;
+#ifndef __WIN32__
+  if (ready)
+    return S9xNPSendJoypadUpdate(MovieGetJoypad(0));
+#endif
   return ready;
 }
 
@@ -705,8 +737,102 @@ bool8 S9xNPWaitForHeartBeatDelay(uint32 time_msec) {
   return TRUE;
 }
 
+#ifndef __WIN32__
+namespace
+{
+// Controller configurations use the same indices as the Win32 netplay protocol.
+struct ControllerConfig
+{
+    controllers port1;
+    controllers port2;
+    int8 port2_id;
+};
+constexpr ControllerConfig controller_configs[] = {
+    {CTL_JOYPAD, CTL_JOYPAD, 1},
+    {CTL_MOUSE, CTL_JOYPAD, 1},
+    {CTL_JOYPAD, CTL_SUPERSCOPE, 0},
+    {CTL_JOYPAD, CTL_MP5, 1},
+    {CTL_JOYPAD, CTL_JUSTIFIER, 0},
+    {CTL_JOYPAD, CTL_MOUSE, 1},
+    {CTL_MP5, CTL_MP5, 4},
+    {CTL_JOYPAD, CTL_JUSTIFIER, 1},
+    {CTL_JOYPAD, CTL_MACSRIFLE, 0}
+};
+
+bool S9xNPApplyControllerType(uint8 index)
+{
+    if (index >= sizeof(controller_configs) / sizeof(controller_configs[0]) ||
+        index == S9xNPGetControllerType())
+        return false;
+
+    const auto &config = controller_configs[index];
+    Settings.MouseMaster = config.port1 == CTL_MOUSE || config.port2 == CTL_MOUSE;
+    Settings.SuperScopeMaster = config.port2 == CTL_SUPERSCOPE;
+    Settings.MultiPlayer5Master = config.port2 == CTL_MP5;
+    Settings.JustifierMaster = config.port2 == CTL_JUSTIFIER;
+    Settings.MacsRifleMaster = config.port2 == CTL_MACSRIFLE;
+    S9xSetController(0, config.port1, 0, 1, 2, 3);
+    S9xSetController(1, config.port2, config.port2_id, config.port2_id + 1,
+                     config.port2_id + 2, config.port2_id + 3);
+    S9xVerifyControllers();
+    S9xNPResetJoypadReadPos();
+    return true;
+}
+}
+
+uint8 S9xNPGetControllerType()
+{
+    controllers port1, port2;
+    int8 ids[4];
+    S9xGetController(0, &port1, &ids[0], &ids[1], &ids[2], &ids[3]);
+    S9xGetController(1, &port2, &ids[0], &ids[1], &ids[2], &ids[3]);
+    for (size_t i = 0; i < sizeof(controller_configs) / sizeof(controller_configs[0]); i++)
+    {
+        const auto &config = controller_configs[i];
+        if (config.port1 == port1 && config.port2 == port2 &&
+            (port2 != CTL_JUSTIFIER || config.port2_id == ids[0]))
+            return i;
+    }
+    return 0;
+}
+
+S9xNPFrame::S9xNPFrame()
+{
+    if (!Settings.NetPlay || !NetPlay.Connected)
+        return;
+
+    ready = false;
+    if (!NetPlay.PendingWait4Sync)
+    {
+        if (!S9xNPSendJoypadUpdate(MovieGetJoypad(0)))
+            return;
+        NetPlay.PendingWait4Sync = true;
+    }
+    if (!S9xNPWaitForHeartBeatDelay(25))
+        return;
+
+    NetPlay.PendingWait4Sync = false;
+    ++NetPlay.FrameCount;
+    S9xNPStepJoypadHistory();
+    for (int i = 0; i < NP_MAX_CLIENTS; i++)
+    {
+        local[i] = MovieGetJoypad(i);
+        MovieSetJoypad(i, S9xNPGetJoypad(i));
+    }
+    ready = !NetPlay.Paused;
+    restore = true;
+}
+
+S9xNPFrame::~S9xNPFrame()
+{
+    if (restore)
+        for (int i = 0; i < NP_MAX_CLIENTS; i++)
+            MovieSetJoypad(i, local[i]);
+}
+#endif
+
 bool8 S9xNPWaitForHeartBeat() {
-  uint8 header[3 + 4 + 4 * 5];
+  uint8 header[3 + 4 + 4 * NP_MAX_CLIENTS];
 
   while (S9xNPGetData(NetPlay.Socket, header, 3 + 4)) {
     if (header[0] != NP_SERV_MAGIC) {
@@ -743,7 +869,7 @@ bool8 S9xNPWaitForHeartBeat() {
 
       for (i = 0; i < NP_MAX_CLIENTS; i++)
         NetPlay.Joypads[NetPlay.JoypadWriteInd][i] =
-            READ_LONG(&header[3 + 4 + i * sizeof(uint32)]);
+            i < num ? READ_LONG(&header[3 + 4 + i * sizeof(uint32)]) : 0;
 
       for (i = 0; i < NP_MAX_CLIENTS; i++)
         NetPlay.JoypadsReady[NetPlay.JoypadWriteInd][i] = TRUE;
@@ -767,17 +893,13 @@ bool8 S9xNPWaitForHeartBeat() {
 #ifdef NP_DEBUG
         printf("CLIENT: RESET received @%ld\n", S9xGetMilliTime() - START);
 #endif
-#ifdef __WIN32__
         S9xNPStopMovie();
-#endif
         S9xNPDiscardHeartbeats();
         S9xReset();
         NetPlay.FrameCount = READ_LONG(&header[3]);
         S9xNPResetJoypadReadPos();
         S9xNPSendReady();
-#ifdef __WIN32__
         S9xNPStartAutoMovie(MOVIE_OPT_FROM_RESET);
-#endif
         break;
       case NP_SERV_PAUSE:
         NetPlay.Paused = (header[2] & 0x20) != 0;
@@ -842,7 +964,6 @@ bool8 S9xNPWaitForHeartBeat() {
           }
         }
 
-#ifdef __WIN32__
         // Restart movie recording for existing clients when a new player joins
         // (but not for the joining player themselves, and only if ROM is
         // loaded)
@@ -851,7 +972,6 @@ bool8 S9xNPWaitForHeartBeat() {
           S9xNPStopMovie();
           S9xNPStartAutoMovie(MOVIE_OPT_FROM_SNAPSHOT);
         }
-#endif
 
         sprintf(NetPlay.WarningMsg,
                 joined ? "Netplay: Client %d (%s) joined."
@@ -862,7 +982,7 @@ bool8 S9xNPWaitForHeartBeat() {
         break;
       }
       case NP_SERV_CHAT: {
-        if (len < 7 + 1 + 1) {
+        if (len < 7 + 1 + 1 || len > 7 + 1 + NP_MAX_CHAT_MESSAGE_LEN + 1) {
           S9xNPSetError("Error while receiving 'CHAT' message.");
           S9xNPDisconnect();
           return FALSE;
@@ -933,13 +1053,19 @@ bool8 S9xNPWaitForHeartBeat() {
           S9xNPStopMovie();
           S9xNPStartAutoMovie(MOVIE_OPT_FROM_SNAPSHOT);
         }
+#else
+        if (S9xNPApplyControllerType(controller_type))
+        {
+          S9xNPStopMovie();
+          S9xNPStartAutoMovie(MOVIE_OPT_FROM_SNAPSHOT);
+        }
 #endif
 
         delete[] data;
         break;
       }
       case NP_SERV_HACK_SETTINGS: {
-        if (len < 7 + 4 + 4 + 4 + 1 + 1 + 4) {
+        if (len != 7 + 4 + 4 + 4 + 1 + 1 + 4) {
           S9xNPSetError("Error while receiving 'HACK_SETTINGS' message.");
           S9xNPDisconnect();
           return FALSE;
@@ -994,9 +1120,7 @@ bool8 S9xNPWaitForHeartBeat() {
                S9xGetMilliTime() - START);
 #endif
         S9xNPDiscardHeartbeats();
-#ifdef __WIN32__
         S9xNPStopMovie();
-#endif
         S9xNPGetFreezeFile(len - 7);
         S9xNPResetJoypadReadPos();
         S9xNPSendReady();
@@ -1038,7 +1162,7 @@ bool8 S9xNPLoadROMDialog(const char *rom_name) {
 #endif
 
 #else
-  NetPlay.Answer = TRUE;
+  NetPlay.Answer = !Settings.StopEmulation && strcmp(rom_name, Memory.ROMName) == 0;
 #endif
 
   return (NetPlay.Answer);
@@ -1167,15 +1291,18 @@ bool8 S9xNPGetSRAMData(uint32 len) {
 }
 
 void S9xNPGetFreezeFile(uint32 len) {
+  if (len <= 4 || len - 4 > NP_MAX_FREEZE_FILE) {
+    S9xNPSetError("Invalid netplay savestate size.");
+    S9xNPDisconnect();
+    return;
+  }
   uint8 frame_count[4];
 
 #ifdef NP_DEBUG
   printf("CLIENT: Receiving freeze file information @%ld...\n",
          S9xGetMilliTime() - START);
 #endif
-#ifdef __WIN32__
   S9xNPStopMovie();
-#endif
   S9xNPSetAction("Receiving freeze file information...");
   if (!S9xNPGetData(NetPlay.Socket, frame_count, 4)) {
     S9xNPSetError("Error while receiving freeze file information from server.");
@@ -1221,15 +1348,15 @@ void S9xNPGetFreezeFile(uint32 len) {
 
         rename(fname, buf);
 
-        if (!S9xUnfreezeGame(buf))
+        const bool loaded = S9xUnfreezeGame(buf);
+        remove(buf);
+        if (!loaded)
 #else
         if (!S9xUnfreezeGame(fname))
 #endif
           S9xNPSetError("Unable to load freeze file just received.");
-#ifdef __WIN32__
         else
           S9xNPStartAutoMovie(MOVIE_OPT_FROM_SNAPSHOT);
-#endif
       } else {
         S9xNPSetError("Failed to write to temporary freeze file.");
         fclose(file);
@@ -1323,7 +1450,7 @@ void S9xNPDisplayChatMessage(const char *text) {
   }
 #endif
 
-  S9xMessage(S9X_INFO, 0, text);
+  S9xChatDisplay(nullptr, text);
 }
 
 void S9xNPResetJoypadReadPos() {
@@ -1361,7 +1488,8 @@ bool8 S9xNPSendJoypadUpdate(uint32 joypad) {
 
 void S9xNPDisconnect() {
   bool8 was_connected = NetPlay.Connected;
-  close(NetPlay.Socket);
+  if (NetPlay.Connected || NetPlay.Socket > 0)
+    close(NetPlay.Socket);
   NetPlay.Socket = -1;
   NetPlay.Connected = FALSE;
   NetPlay.ChatActive = FALSE;
@@ -1371,6 +1499,9 @@ void S9xNPDisconnect() {
   if (was_connected && KailleraConfig.AutoStopMovieOnEnd)
     S9xNPStopMovie();
   S9xChatInputClose();
+#else
+  if (was_connected && Settings.AutoStopMovieOnNetplayEnd)
+    S9xNPStopMovie();
 #endif
 }
 

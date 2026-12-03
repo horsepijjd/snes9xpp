@@ -2,6 +2,7 @@
 #include "EmuMainWindow.hpp"
 #include "EmuConfig.hpp"
 #include <QFileDialog>
+#include <QColorDialog>
 
 DisplayPanel::DisplayPanel(EmuApplication *app_)
     : app(app_)
@@ -63,6 +64,30 @@ DisplayPanel::DisplayPanel(EmuApplication *app_)
 
     QObject::connect(checkBox_integer_scaling, &QCheckBox::clicked, [&](bool checked) {
         app->config->use_integer_scaling = checked;
+    });
+
+    QObject::connect(checkBox_force_text_color, &QCheckBox::clicked, [&](bool checked) {
+        app->config->force_text_color = checked;
+        app->updateSettings();
+    });
+    auto set_color = [this](int &stored) {
+        auto selected = QColorDialog::getColor(QColor::fromRgb(stored), this);
+        if (selected.isValid())
+        {
+            stored = selected.rgb() & 0xffffff;
+            app->updateSettings();
+        }
+    };
+    connect(pushButton_text_color, &QPushButton::clicked, this, [this, set_color] {
+        set_color(app->config->forced_text_color);
+    });
+    connect(pushButton_outline_color, &QPushButton::clicked, this, [this, set_color] {
+        set_color(app->config->outline_color);
+    });
+
+    QObject::connect(checkBox_zsnes_font, &QCheckBox::clicked, [&](bool checked) {
+        app->config->use_zsnes_font = checked;
+        app->updateSettings();
     });
 
     QObject::connect(checkBox_overscan, &QCheckBox::clicked, [&](bool checked) {
@@ -166,6 +191,8 @@ void DisplayPanel::showEvent(QShowEvent *event)
     checkBox_maintain_aspect_ratio->setChecked(config->maintain_aspect_ratio);
     checkBox_integer_scaling->setChecked(config->use_integer_scaling);
     checkBox_overscan->setChecked(config->show_overscan);
+    checkBox_zsnes_font->setChecked(config->use_zsnes_font);
+    checkBox_force_text_color->setChecked(config->force_text_color);
 
     if (config->aspect_ratio_numerator == 4)
         comboBox_aspect_ratio->setCurrentIndex(0);

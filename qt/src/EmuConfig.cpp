@@ -240,6 +240,20 @@ bool EmuConfig::setDefaults(int section)
         aspect_ratio_numerator = 4;
         aspect_ratio_denominator = 3;
         show_overscan = false;
+        use_zsnes_font = false;
+        record_movie_chat = false;
+        play_movie_chat = true;
+        auto_record_movie = false;
+        auto_record_netplay_movie = false;
+        auto_stop_netplay_movie = false;
+        hide_netplay_chat = false;
+        kaillera_transfer_sram = true;
+        allow_client_sram_save = false;
+        kaillera_disable_state_transfer = false;
+        use_old_cheats_format = false;
+        force_text_color = false;
+        forced_text_color = 0xffffff;
+        outline_color = 0;
         high_resolution_effect = eLeaveAlone;
 
         software_filter = {};
@@ -458,6 +472,20 @@ void EmuConfig::config(std::string filename, bool write)
     Int("AspectRatioNumerator", aspect_ratio_numerator);
     Int("AspectRatioDenominator", aspect_ratio_denominator);
     Bool("ShowOverscan", show_overscan);
+    Bool("UseZSNESFont", use_zsnes_font);
+    Bool("RecordMovieChat", record_movie_chat);
+    Bool("PlayMovieChat", play_movie_chat);
+    Bool("AutoRecordMovieOnLoad", auto_record_movie);
+    Bool("AutoRecordNetplayMovie", auto_record_netplay_movie);
+    Bool("AutoStopMovieOnNetplayEnd", auto_stop_netplay_movie);
+    Bool("HideNetplayChat", hide_netplay_chat);
+    Bool("KailleraTransferSRAM", kaillera_transfer_sram);
+    Bool("AllowNetplaySRAMSave", allow_client_sram_save);
+    Bool("KailleraDisableStateTransfer", kaillera_disable_state_transfer);
+    Bool("UseOldCheatsFormat", use_old_cheats_format);
+    Bool("ForceTextColor", force_text_color);
+    Int("ForcedTextColorRGB", forced_text_color);
+    Int("OutlineColorRGB", outline_color);
     Enum("HighResolutionEffect", high_resolution_effect, { "LeaveAlone", "ScaleDown", "ScaleUp" });
 
     String("SoftwareFilter", software_filter);

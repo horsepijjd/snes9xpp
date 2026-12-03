@@ -686,6 +686,8 @@ void S9xNPProcessClient (int c)
             S9xNPSendHackSettingsToClient (c);
 #ifdef __WIN32__
             S9xNPSendControllerTypeToClient (c, 0, (uint8) GUI.ControllerOption);
+#else
+            S9xNPSendControllerTypeToClient (c, 0, S9xNPGetControllerType());
 #endif
             NPServer.Clients [c].Ready = FALSE;
             NPServer.Clients [c].Paused = FALSE;
@@ -711,6 +713,8 @@ void S9xNPProcessClient (int c)
             S9xNPSendHackSettingsToClient (c);
 #ifdef __WIN32__
             S9xNPSendControllerTypeToClient (c, 0, (uint8) GUI.ControllerOption);
+#else
+            S9xNPSendControllerTypeToClient (c, 0, S9xNPGetControllerType());
 #endif
             NPServer.Clients [c].Ready = FALSE;
             NPServer.Clients [c].Paused = FALSE;
@@ -737,6 +741,8 @@ void S9xNPProcessClient (int c)
             S9xNPSendHackSettingsToClient (c);
 #ifdef __WIN32__
             S9xNPSendControllerTypeToClient (c, 0, (uint8) GUI.ControllerOption);
+#else
+            S9xNPSendControllerTypeToClient (c, 0, S9xNPGetControllerType());
 #endif
             NPServer.Clients [c].Ready = FALSE;
             NPServer.Clients [c].Paused = FALSE;
@@ -761,6 +767,8 @@ void S9xNPProcessClient (int c)
             S9xNPSendHackSettingsToClient (c);
 #ifdef __WIN32__
             S9xNPSendControllerTypeToClient (c, 0, (uint8) GUI.ControllerOption);
+#else
+            S9xNPSendControllerTypeToClient (c, 0, S9xNPGetControllerType());
 #endif
             NPServer.Clients [c].Ready = TRUE;
             NPServer.Clients [c].Paused = FALSE;
@@ -949,7 +957,7 @@ void S9xNPAcceptClient (int Listen, bool8 block)
         return;
     }
 
-    for (i = 0; i < NP_MAX_CLIENTS; i++)
+    for (i = 0; i < NP_MAX_WIRE_JOYPADS; i++)
     {
 	if (!NPServer.Clients [i].Connected)
 	{
@@ -968,7 +976,7 @@ void S9xNPAcceptClient (int Listen, bool8 block)
 	}
     }
 
-    if (i >= NP_MAX_CLIENTS)
+    if (i >= NP_MAX_WIRE_JOYPADS)
     {
 	S9xNPSetError ("SERVER: Maximum number of Netplay clients have already connected.");
 	close (new_fd);

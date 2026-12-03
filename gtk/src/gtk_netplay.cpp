@@ -7,6 +7,7 @@
 #include <glib.h>
 
 #include "gtk_s9x.h"
+#include "kaillera/native.h"
 #include "gtk_netplay_dialog.h"
 #include "gtk_netplay.h"
 #include "gtk_sound.h"
@@ -28,6 +29,7 @@ extern SNPServer NPServer;
 static void S9xNetplayPreconnect()
 {
     S9xNetplayDisconnect();
+    S9xKailleraDisconnect();
 
     if (gui_config->rom_loaded)
     {

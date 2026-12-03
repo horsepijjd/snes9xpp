@@ -28,7 +28,7 @@ string(APPEND DATADIR ${CMAKE_INSTALL_PREFIX} "/" ${CMAKE_INSTALL_DATAROOTDIR} "
 string(APPEND LOCALEDIR ${CMAKE_INSTALL_PREFIX} "/" ${CMAKE_INSTALL_DATAROOTDIR} "/locale")
 add_compile_definitions(HAVE_LIBPNG
                         ZLIB SNES9X_GTK
-                        NETPLAY_SUPPORT
+                        NETPLAY_SUPPORT NATIVE_KAILLERA MOVIE_AVI_SUPPORT
                         JMA_SUPPORT
                         UNZIP_SUPPORT
                         HAVE_MKSTEMP
@@ -210,6 +210,9 @@ pkg_check_modules(LIBPNG REQUIRED "libpng")
 list(APPEND ARGS ${LIBPNG_CFLAGS})
 list(APPEND LIBS ${LIBPNG_LIBRARIES})
 
+pkg_check_modules(CURL REQUIRED IMPORTED_TARGET libcurl)
+list(APPEND LIBS PkgConfig::CURL)
+
 pkg_check_modules(ZLIB REQUIRED "zlib")
 list(APPEND ARGS ${ZLIB_CFLAGS})
 list(APPEND LIBS ${ZLIB_LIBRARIES})
@@ -329,6 +332,16 @@ list(APPEND SOURCES
     ../snapshot.cpp
     ../screenshot.cpp
     ../movie.cpp
+    ../chat.cpp
+    ../common/avi_writer.cpp
+    ../common/movie_avi.cpp
+    ../kaillera/native.cpp
+    ../kaillera/directory.cpp
+    ../kaillera/krec.cpp
+    ../n02/core/p2p_core.cpp
+    ../n02/core/p2p_instruction.cpp
+    ../n02/common/k_socket.cpp
+    ../n02/kcore/kaillera_core.cpp
     ../statemanager.cpp
     ../sha256.cpp
     ../bml.cpp
@@ -397,7 +410,7 @@ if(USE_SLANG)
         ../vulkan/slang_preset_ini.cpp
         ../vulkan/slang_preset_ini.hpp
         ../vulkan/vulkan_hpp_storage.cpp
-        ../vulkan/slang_preset_test.cpp
+        ../tests/slang_preset_test.cpp
         ../conffile.cpp
         ../stream.cpp)
 

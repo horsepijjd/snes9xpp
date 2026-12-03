@@ -44,6 +44,7 @@ struct MovieInfo
 // methods used by the user-interface code
 int S9xMovieOpen (const char *, bool8);
 int S9xMovieCreate (const char *, uint8, uint8, const wchar_t *, int);
+bool S9xMovieAutoRecord(uint8 controllers, uint8 options, const wchar_t *metadata);
 int S9xMovieGetInfo (const char *, struct MovieInfo *);
 void S9xMovieStop (bool8);
 void S9xMovieToggleRecState (void);

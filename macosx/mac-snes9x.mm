@@ -20,6 +20,7 @@
 
 
 #include "snes9x.h"
+#include "kaillera/native.h"
 #include "memmap.h"
 #include "apu.h"
 #include "snapshot.h"
@@ -190,7 +191,7 @@ void SNES9X_SaveSRAM (void)
 
 void SNES9X_Reset (void)
 {
-	if (cartOpen)
+	if (cartOpen && !S9xKailleraIsActive())
 	{
 		SNES9X_SaveSRAM();
 		S9xReset();
@@ -200,7 +201,7 @@ void SNES9X_Reset (void)
 
 void SNES9X_SoftReset (void)
 {
-	if (cartOpen)
+	if (cartOpen && !S9xKailleraIsActive())
 	{
 		SNES9X_SaveSRAM();
 		S9xSoftReset();

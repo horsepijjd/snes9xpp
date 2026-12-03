@@ -192,7 +192,7 @@ void S9xVulkanDisplayDriver::update(uint16_t *buffer, int width, int height, int
     if (!context)
         return;
 
-    if (S9xImGuiDraw(current_width, current_height))
+    if (!Settings.AutoDisplayMessages && S9xImGuiDraw(current_width, current_height))
     {
         ImDrawData *draw_data = ImGui::GetDrawData();
 

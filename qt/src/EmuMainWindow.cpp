@@ -18,9 +18,28 @@
 #include "EmuCanvasOpenGL.hpp"
 #include "EmuCanvasQt.hpp"
 #include "CheatsDialog.hpp"
+#include "snes9x.h"
+#include "chat.h"
+#include "memmap.h"
+#include "movie.h"
+#ifdef MOVIE_AVI_SUPPORT
+#include "common/movie_avi.h"
+#endif
+#ifdef NATIVE_KAILLERA
+#include "kaillera/native.h"
+#include "kaillera/directory.h"
+#endif
+#ifdef NETPLAY_SUPPORT
+#include "netplay.h"
+#endif
 #undef KeyPress
 
 static EmuSettingsWindow *g_emu_settings_window = nullptr;
+
+#ifdef NATIVE_KAILLERA
+#include "KailleraDialog.hpp"
+
+#endif
 
 EmuMainWindow::EmuMainWindow(EmuApplication *app)
     : app(app)
@@ -175,6 +194,16 @@ void EmuMainWindow::createWidgets()
     open_item->connect(open_item, &QAction::triggered, this, [&] {
         openFile();
     });
+    auto save_rom = file_menu->addAction(tr("Save Current ROM…"), this, [this] {
+        const auto path = QFileDialog::getSaveFileName(this, tr("Save Current ROM"), {}, tr("SNES ROM (*.sfc)"));
+        if (path.isEmpty())
+            return;
+        bool saved = false;
+        app->emu_thread->runOnThread([&] { saved = Memory.SaveROM(path.toUtf8().constData()); }, true);
+        if (!saved)
+            QMessageBox::warning(this, tr("Save Current ROM"), tr("Unable to save the ROM."));
+    });
+    core_actions.push_back(save_rom);
     // File->Recent Files submenu
     recent_menu = new QMenu("Recent Files");
     file_menu->addMenu(recent_menu);
@@ -234,6 +263,97 @@ void EmuMainWindow::createWidgets()
     file_menu->addAction(exit_item);
     menuBar()->addMenu(file_menu);
 
+    auto movie_menu = menuBar()->addMenu(tr("&Movie"));
+    auto play_movie = movie_menu->addAction(tr("Play Movie…"), this, [this] {
+        const auto path = QFileDialog::getOpenFileName(this, tr("Play Movie"), {}, tr("SNES Movie (*.smv)"));
+        if (!path.isEmpty())
+            app->emu_thread->runOnThread([path] { S9xMovieOpen(path.toUtf8().constData(), true); });
+    });
+    auto record_movie = movie_menu->addAction(tr("Record Movie…"), this, [this] {
+        const auto path = QFileDialog::getSaveFileName(this, tr("Record Movie"), {}, tr("SNES Movie (*.smv)"));
+        if (!path.isEmpty())
+            app->emu_thread->runOnThread([path] { S9xMovieCreate(path.toUtf8().constData(), 0xff, MOVIE_OPT_FROM_SNAPSHOT, nullptr, 0); });
+    });
+    auto stop_movie = movie_menu->addAction(tr("Stop Movie"), this, [this] {
+        app->emu_thread->runOnThread([] { S9xMovieStop(false); });
+    });
+#ifdef MOVIE_AVI_SUPPORT
+    auto export_movie = movie_menu->addAction(tr("Export SMV to AVI…"), this, [this] {
+        const auto movie = QFileDialog::getOpenFileName(this, tr("Select SNES Movie"), {}, tr("SNES Movie (*.smv)"));
+        if (movie.isEmpty())
+            return;
+        QDialog options(this);
+        options.setWindowTitle(tr("AVI Compression"));
+        QVBoxLayout layout(&options);
+        QCheckBox compress_video(tr("Compress video (PNG)"));
+        QCheckBox compress_audio(tr("Compress audio (IMA ADPCM)"));
+        compress_video.setChecked(true);
+        compress_audio.setChecked(true);
+        layout.addWidget(&compress_video);
+        layout.addWidget(&compress_audio);
+        QDialogButtonBox buttons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+        layout.addWidget(&buttons);
+        connect(&buttons, &QDialogButtonBox::accepted, &options, &QDialog::accept);
+        connect(&buttons, &QDialogButtonBox::rejected, &options, &QDialog::reject);
+        if (options.exec() != QDialog::Accepted)
+            return;
+        const MovieAviOptions compression{compress_video.isChecked(), compress_audio.isChecked()};
+        const auto path = QFileDialog::getSaveFileName(this, tr("Export SMV to AVI"), {}, tr("AVI Video (*.avi)"));
+        if (path.isEmpty())
+            return;
+        bool exporting = false;
+        app->emu_thread->runOnThread([&] {
+            exporting = S9xMovieExportAVI(movie.toUtf8().constData(), path.toUtf8().constData(), compression);
+        }, true);
+        if (!exporting)
+            QMessageBox::warning(this, tr("Export SMV to AVI"), tr("Unable to start AVI export."));
+    });
+    core_actions.push_back(export_movie);
+#endif
+    for (auto *action : {play_movie, record_movie, stop_movie})
+        core_actions.push_back(action);
+    auto add_option = [this](QMenu *menu, const QString &name, bool &option) {
+        auto *action = menu->addAction(name);
+        action->setCheckable(true);
+        action->setChecked(option);
+        connect(action, &QAction::toggled, this, [this, &option](bool checked) {
+            option = checked;
+            app->updateSettings();
+        });
+    };
+    add_option(movie_menu, tr("Record Chat Subtitles"), app->config->record_movie_chat);
+    add_option(movie_menu, tr("Play Chat Subtitles"), app->config->play_movie_chat);
+    add_option(movie_menu, tr("Record Automatically on ROM Load"), app->config->auto_record_movie);
+
+#ifdef NATIVE_KAILLERA
+    auto netplay_menu = menuBar()->addMenu(tr("&Netplay"));
+    netplay_menu->addAction(tr("Kaillera Client…"), this, [this] { openKaillera(this, *app); });
+    netplay_menu->addAction(tr("Disconnect Kaillera"), this, [this] {
+        app->emu_thread->runOnThread([] { S9xKailleraDisconnect(); });
+    });
+    auto chat = netplay_menu->addAction(tr("Send Chat…"), this, [this] {
+        bool accepted = false;
+        const auto text = QInputDialog::getText(this, tr("Netplay Chat"), tr("Message"),
+                                               QLineEdit::Normal, {}, &accepted).toUtf8();
+        if (accepted && !text.isEmpty())
+            app->emu_thread->runOnThread([text] {
+#ifdef NETPLAY_SUPPORT
+                if (NetPlay.ChatActive)
+                    S9xNPSendChat(text.constData());
+                else
+#endif
+                    S9xKailleraSendChat(text.toStdString());
+            });
+    });
+    chat->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_T));
+    add_option(netplay_menu, tr("Hide Chat"), app->config->hide_netplay_chat);
+    add_option(netplay_menu, tr("Transfer Kaillera SRAM"), app->config->kaillera_transfer_sram);
+    add_option(netplay_menu, tr("Disable Kaillera Savestate Transfers"), app->config->kaillera_disable_state_transfer);
+    add_option(netplay_menu, tr("Allow Client SRAM Saves"), app->config->allow_client_sram_save);
+    add_option(netplay_menu, tr("Record Netplay Movies"), app->config->auto_record_netplay_movie);
+    add_option(netplay_menu, tr("Stop Recording on Disconnect"), app->config->auto_stop_netplay_movie);
+#endif
+
     // Emulation Menu
     auto emulation_menu = new QMenu(tr("&Emulation"));
 
@@ -283,6 +403,7 @@ void EmuMainWindow::createWidgets()
 
     emulation_menu->addSeparator();
 
+    add_option(emulation_menu, tr("Save Cheats in the Legacy Format"), app->config->use_old_cheats_format);
     auto cheats_item = emulation_menu->addAction(tr("&Cheats"));
     connect(cheats_item, &QAction::triggered, [&] {
         if (!cheats_dialog)
@@ -529,7 +650,11 @@ bool EmuMainWindow::event(QEvent *event)
     case QEvent::WindowDeactivate:
         if (mouse_grabbed)
             toggleMouseGrab();
-        if (app->config->pause_emulation_when_unfocused && !focus_pause)
+        if (app->config->pause_emulation_when_unfocused && !focus_pause
+#ifdef NATIVE_KAILLERA
+            && !S9xKailleraIsActive()
+#endif
+            )
         {
             focus_pause = true;
             app->pause();

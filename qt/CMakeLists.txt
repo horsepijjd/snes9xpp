@@ -61,6 +61,7 @@ set(SNES9X_CORE_SOURCES
     ../snapshot.cpp
     ../screenshot.cpp
     ../movie.cpp
+    ../chat.cpp
     ../statemanager.cpp
     ../sha256.cpp
     ../bml.cpp
@@ -77,6 +78,23 @@ set(SNES9X_CORE_SOURCES
 add_library(snes9x-core ${SNES9X_CORE_SOURCES})
 target_include_directories(snes9x-core PRIVATE ../)
 target_compile_definitions(snes9x-core PRIVATE ${DEFINES} ZLIB HAVE_STDINT_H ALLOW_CPU_OVERCLOCK)
+
+if(NOT WIN32)
+    list(APPEND DEFINES NATIVE_KAILLERA MOVIE_AVI_SUPPORT)
+    target_compile_definitions(snes9x-core PRIVATE NATIVE_KAILLERA NETPLAY_SUPPORT MOVIE_AVI_SUPPORT
+        HAVE_MKSTEMP "DATADIR=\"${CMAKE_INSTALL_FULL_DATAROOTDIR}/snes9x\"")
+    list(APPEND DEFINES NETPLAY_SUPPORT)
+    target_sources(snes9x-core PRIVATE
+        ../common/avi_writer.cpp
+        ../common/movie_avi.cpp
+        ../kaillera/native.cpp
+        ../kaillera/directory.cpp
+        ../kaillera/krec.cpp
+        ../n02/core/p2p_core.cpp
+        ../n02/core/p2p_instruction.cpp
+        ../n02/common/k_socket.cpp
+        ../n02/kcore/kaillera_core.cpp)
+endif()
 
 if(${CMAKE_SYSTEM_NAME} STREQUAL "Windows")
     set(PREBUILT_QT "${PROJECT_SOURCE_DIR}/../external/qt6-mingw-clang-bin")
@@ -95,11 +113,22 @@ if(${CMAKE_SYSTEM_NAME} STREQUAL "Windows")
 endif()
 find_package(Qt6 REQUIRED COMPONENTS Widgets Gui)
 list(APPEND LIBS Qt6::Widgets Qt6::Gui)
-list(APPEND INCLUDES ${Qt6Gui_PRIVATE_INCLUDE_DIRS})
+if(WIN32)
+    list(APPEND INCLUDES ${Qt6Gui_PRIVATE_INCLUDE_DIRS})
+else()
+    if(NOT TARGET Qt6::GuiPrivate)
+        find_package(Qt6GuiPrivate REQUIRED)
+    endif()
+    list(APPEND LIBS Qt6::GuiPrivate)
+endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL REQUIRED sdl2)
 pkg_check_modules(ZLIB REQUIRED zlib)
+if(NOT WIN32)
+    pkg_check_modules(CURL REQUIRED IMPORTED_TARGET libcurl)
+    target_link_libraries(snes9x-core PRIVATE PkgConfig::CURL)
+endif()
 list(APPEND INCLUDES ${SDL_INCLUDE_DIRS} ${ZLIB_INCLUDE_DIRS})
 list(APPEND FLAGS ${SDL_COMPILE_FLAGS} ${ZLIB_COMPILE_FLAGS})
 

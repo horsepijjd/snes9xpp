@@ -20,6 +20,7 @@
 
 #import <Carbon/Carbon.h>
 #import "AppDelegate.h"
+#import "S9xKailleraWindow.h"
 #import "S9xPreferencesConstants.h"
 #import "S9xCheatFinderViewController.h"
 #import "S9xOpenMultipleViewController.h"
@@ -29,6 +30,7 @@ NSWindowFrameAutosaveName const kCheatsWindowIdentifier = @"s9xCheatsWindow";
 NSWindowFrameAutosaveName const kCheatFinderWindowIdentifier = @"s9xCheatFinderWindow";
 
 @interface AppDelegate () <S9xCheatFinderDelegate>
+@property (nonatomic, strong) S9xKailleraWindow *kailleraWindow;
 @end
 
 @implementation AppDelegate
@@ -37,6 +39,12 @@ NSWindowFrameAutosaveName const kCheatFinderWindowIdentifier = @"s9xCheatFinderW
     self.s9xEngine = [S9xEngine new];
     self.s9xEngine.inputDelegate = self;
     [self setupDefaults];
+    [NSUserDefaults.standardUserDefaults registerDefaults:@{
+        @"PlayMovieChat": @YES, @"KailleraTransferSRAM": @YES
+    }];
+    [self.s9xEngine applyMovieChatPreferences:NSUserDefaults.standardUserDefaults];
+    [self.s9xEngine setUseZSNESText:[NSUserDefaults.standardUserDefaults boolForKey:@"UseZSNESText"]];
+    [self setupNetplayMenu];
     [self importRecentItems];
 
     NSWindow *gameWindow = [[NSWindow alloc] initWithContentRect:s9xView.frame styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
@@ -67,6 +75,160 @@ NSWindowFrameAutosaveName const kCheatFinderWindowIdentifier = @"s9xCheatFinderW
 
 - (void)applicationWillTerminate:(NSNotification *)aNotification {
     [self.s9xEngine quit];
+}
+
+- (void)setupNetplayMenu
+{
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Netplay" action:NULL keyEquivalent:@""];
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:item.title];
+    item.submenu = menu;
+    [NSApp.mainMenu addItem:item];
+
+    NSArray *commands = @[
+        @[@"Connect to TCP Netplay…", NSStringFromSelector(@selector(connectTCPNetplay:)), @""],
+        @[@"Kaillera Client…", NSStringFromSelector(@selector(connectKaillera:)), @""],
+        @[@"Disconnect", NSStringFromSelector(@selector(disconnectKaillera:)), @""],
+        @[@"Sync Kaillera SRAM", NSStringFromSelector(@selector(syncKailleraSRAM:)), @""],
+        @[@"Send Chat…", NSStringFromSelector(@selector(sendKailleraChat:)), @"t"]
+    ];
+    for (NSArray<NSString *> *command in commands)
+    {
+        NSMenuItem *entry = [menu addItemWithTitle:command[0] action:NSSelectorFromString(command[1])
+                                   keyEquivalent:command[2]];
+        entry.target = self;
+    }
+    [menu addItem:NSMenuItem.separatorItem];
+    NSArray *preferences = @[
+        @[@"Transfer Kaillera SRAM", @"KailleraTransferSRAM"],
+        @[@"Disable Kaillera Savestate Transfers", @"KailleraDisableStateTransfer"],
+        @[@"Allow Client SRAM Saves", @"AllowNetplaySRAMSave"],
+        @[@"Save Cheats in the Legacy Format", @"UseOldCheatsFormat"],
+        @[@"Hide Netplay Chat", @"HideNetplayChat"],
+        @[@"Record Chat Subtitles", @"RecordMovieChat"],
+        @[@"Play Chat Subtitles", @"PlayMovieChat"],
+        @[@"Record Netplay Movies", @"AutoRecordNetplayMovie"],
+        @[@"Stop Recording on Disconnect", @"AutoStopMovieOnNetplayEnd"],
+        @[@"Record Automatically on ROM Load", @"AutoRecordMovieOnLoad"]
+    ];
+    for (NSArray<NSString *> *preference in preferences)
+    {
+        NSMenuItem *entry = [menu addItemWithTitle:preference[0] action:@selector(toggleMovieChatPreference:) keyEquivalent:@""];
+        entry.target = self;
+        entry.representedObject = preference[1];
+        entry.state = [NSUserDefaults.standardUserDefaults boolForKey:preference[1]] ? NSOnState : NSOffState;
+    }
+
+    NSMenu *file = [NSApp.mainMenu itemWithTitle:@"File"].submenu;
+    NSMenuItem *saveROM = [file addItemWithTitle:@"Save Current ROM…" action:@selector(saveCurrentROM:) keyEquivalent:@""];
+    saveROM.target = self;
+    NSMenuItem *exportMovie = [file addItemWithTitle:@"Export SMV to AVI…" action:@selector(exportMovieToAVI:) keyEquivalent:@""];
+    exportMovie.target = self;
+}
+
+- (void)toggleMovieChatPreference:(NSMenuItem *)item
+{
+    BOOL checked = item.state == NSOffState;
+    item.state = checked ? NSOnState : NSOffState;
+    [NSUserDefaults.standardUserDefaults setBool:checked forKey:item.representedObject];
+    [self.s9xEngine applyMovieChatPreferences:NSUserDefaults.standardUserDefaults];
+}
+
+- (void)connectKaillera:(id)sender
+{
+    if (!self.kailleraWindow)
+        self.kailleraWindow = [[S9xKailleraWindow alloc] initWithEngine:self.s9xEngine];
+    [self.kailleraWindow showWindow:sender];
+}
+
+- (void)connectTCPNetplay:(id)sender
+{
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"Connect to TCP Netplay";
+    alert.informativeText = @"Load the game's ROM before connecting.";
+    [alert addButtonWithTitle:@"Connect"];
+    [alert addButtonWithTitle:@"Cancel"];
+    NSView *form = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 260, 88)];
+    NSTextField *host = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 64, 260, 24)];
+    host.placeholderString = @"Server address";
+    NSTextField *port = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 32, 260, 24)];
+    port.stringValue = @"6096";
+    NSTextField *nickname = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 260, 24)];
+    nickname.stringValue = @"Player";
+    [form addSubview:host];
+    [form addSubview:port];
+    [form addSubview:nickname];
+    alert.accessoryView = form;
+    alert.window.initialFirstResponder = host;
+    if ([alert runModal] == NSAlertFirstButtonReturn &&
+        ![self.s9xEngine connectTCPNetplay:host.stringValue port:port.integerValue nickname:nickname.stringValue])
+    {
+        NSAlert *error = [NSAlert new];
+        error.messageText = @"Unable to connect to the server.";
+        [error runModal];
+    }
+}
+
+- (void)disconnectKaillera:(id)sender { [self.s9xEngine disconnectNetplay]; }
+
+- (void)syncKailleraSRAM:(id)sender { [self.s9xEngine syncKailleraSRAM]; }
+
+- (void)sendKailleraChat:(id)sender
+{
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"Netplay Chat";
+    NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 280, 24)];
+    alert.accessoryView = field;
+    [alert addButtonWithTitle:@"Send"];
+    [alert addButtonWithTitle:@"Cancel"];
+    alert.window.initialFirstResponder = field;
+    if ([alert runModal] == NSAlertFirstButtonReturn)
+        [self.s9xEngine sendKailleraChat:field.stringValue];
+}
+
+- (void)exportMovieToAVI:(id)sender
+{
+    NSOpenPanel *source = [NSOpenPanel openPanel];
+    source.allowedFileTypes = @[@"smv"];
+    if ([source runModal] != NSModalResponseOK)
+        return;
+
+    NSSavePanel *destination = [NSSavePanel savePanel];
+    destination.allowedFileTypes = @[@"avi"];
+    destination.nameFieldStringValue = source.URL.lastPathComponent.stringByDeletingPathExtension;
+    NSButton *compressVideo = [NSButton checkboxWithTitle:@"Compress video (PNG)" target:nil action:NULL];
+    NSButton *compressAudio = [NSButton checkboxWithTitle:@"Compress audio (IMA ADPCM)" target:nil action:NULL];
+    compressVideo.state = NSControlStateValueOn;
+    compressAudio.state = NSControlStateValueOn;
+    [compressVideo sizeToFit];
+    [compressAudio sizeToFit];
+    [compressVideo setFrameOrigin:NSMakePoint(0, NSHeight(compressAudio.frame) + 6)];
+    NSView *options = [[NSView alloc] initWithFrame:NSMakeRect(0, 0,
+        MAX(NSWidth(compressVideo.frame), NSWidth(compressAudio.frame)), NSMaxY(compressVideo.frame))];
+    [options addSubview:compressVideo];
+    [options addSubview:compressAudio];
+    destination.accessoryView = options;
+    destination.accessoryViewDisclosed = YES;
+    if ([destination runModal] == NSModalResponseOK &&
+        ![self.s9xEngine exportMovie:source.URL toAVI:destination.URL
+                       compressVideo:compressVideo.state == NSControlStateValueOn
+                       compressAudio:compressAudio.state == NSControlStateValueOn])
+    {
+        NSAlert *alert = [NSAlert new];
+        alert.messageText = @"Unable to start AVI export.";
+        [alert runModal];
+    }
+}
+
+- (void)saveCurrentROM:(id)sender
+{
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.allowedFileTypes = @[@"sfc"];
+    if ([panel runModal] == NSModalResponseOK && ![self.s9xEngine writeCurrentROM:panel.URL])
+    {
+        NSAlert *alert = [NSAlert new];
+        alert.messageText = @"Unable to save the ROM.";
+        [alert runModal];
+    }
 }
 
 - (void)setupDefaults

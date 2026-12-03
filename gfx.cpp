@@ -11,11 +11,16 @@
 #include "crosshairs.h"
 #include "cheats.h"
 #include "movie.h"
+#ifdef MOVIE_AVI_SUPPORT
+#include "common/movie_avi.h"
+#endif
 #include "screenshot.h"
 #include "font.h"
 #include "zfont.h"
 #include "zfont_large.h"
 #include "display.h"
+
+#include <algorithm>
 
 extern struct SCheatData		Cheat;
 extern struct SLineData			LineData[240];
@@ -201,6 +206,10 @@ void S9xEndScreenRefresh (void)
 	if (IPPU.RenderThisFrame)
 	{
 		FLUSH_REDRAW();
+#ifdef MOVIE_AVI_SUPPORT
+        if (S9xMovieAVIActive())
+            S9xMovieAVIFrame(GFX.Screen, GFX.RealPPL, IPPU.RenderedScreenWidth, IPPU.RenderedScreenHeight);
+#endif
 
 		if (GFX.DoInterlace && S9xInterlaceField() == 0)
 		{
@@ -1828,6 +1837,8 @@ void S9xDisplayChar (uint16 *s, uint8 c)
 	}
 
 	int	line   = ((c - 32) >> 4) * font_height;
+	if (c < 32 || line + font_height > (int)(sizeof(font) / sizeof(font[0])))
+		return;
 	int	offset = ((c - 32) & 15) * font_width;
 
 	for (int h = 0; h < font_height; h++, line++, s += GFX.RealPPL - font_width)
@@ -1903,15 +1914,14 @@ static void S9xDisplayStringLarge(const char* string, int linesFromBottom, int p
 	else if (Settings.ShowOverscan)
 		dst += 8 * GFX.RealPPL;
 
-	int len = strlen(string);
-
-	for (int i = 0; i < len; i++)
+	const int right = std::min(IPPU.RenderedScreenWidth, (int)GFX.RealPPL);
+	for (const char *text = string; *text && pixelsFromLeft + char_advance <= right; ++text)
 	{
-		if ((uint8) string[i] < 32)
+		if ((uint8)*text < 32)
 			continue;
-
-		S9xDisplayCharLarge(dst, string[i]);
+		S9xDisplayCharLarge(dst, *text);
 		dst += char_advance;
+		pixelsFromLeft += char_advance;
 	}
 }
 
@@ -1961,9 +1971,10 @@ void S9xVariableDisplayString(const char* string, int linesFromBottom, int pixel
 	else if (pixelsFromLeft >= SNES_WIDTH)
 		pixelsFromLeft = SNES_WIDTH - 1;
 
-	int max_chars = (SNES_WIDTH - pixelsFromLeft) / char_advance;
+	const int cell_width = Settings.UseZSNESFont ? ZFONT_WIDTH : font_width;
+	const int max_chars = (SNES_WIDTH - pixelsFromLeft - (cell_width - char_advance)) / char_advance;
 	if (max_chars <= 0)
-		max_chars = 1;
+		return;
 
 	int min_lines = 1;
 	if (allowWrap)
@@ -2001,6 +2012,7 @@ void S9xVariableDisplayString(const char* string, int linesFromBottom, int pixel
 	}
 	if (min_lines > linesFromBottom)
 		linesFromBottom = min_lines;
+	linesFromBottom = std::min(linesFromBottom, std::max(1, (IPPU.RenderedScreenHeight - 8) / glyph_height));
 
 	uint16 *dst = GFX.Screen + (IPPU.RenderedScreenHeight - glyph_height * linesFromBottom) * GFX.RealPPL + pixelsFromLeft;
 

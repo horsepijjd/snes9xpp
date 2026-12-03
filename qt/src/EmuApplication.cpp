@@ -13,6 +13,12 @@
 #include <QThread>
 #include <QStyleHints>
 #include <thread>
+#ifdef NATIVE_KAILLERA
+#include "kaillera/native.h"
+#endif
+#ifdef NETPLAY_SUPPORT
+#include "netplay.h"
+#endif
 
 #undef SOUND_BUFFER_WINDOW
 
@@ -205,6 +211,15 @@ void EmuApplication::stopThread()
     if (!emu_thread)
         return;
 
+    emu_thread->runOnThread([] {
+#ifdef NATIVE_KAILLERA
+        S9xKailleraDisconnect();
+#endif
+#ifdef NETPLAY_SUPPORT
+        if (NetPlay.Connected)
+            S9xNPDisconnect();
+#endif
+    }, true);
     emu_thread->setStatusBits(EmuThread::eQuit);
     while (!emu_thread->isFinished())
     {

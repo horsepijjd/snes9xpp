@@ -51,6 +51,13 @@
 #include "conffile.h"
 #include "blit.h"
 #include "display.h"
+#include "chat.h"
+#ifdef NATIVE_KAILLERA
+#include "kaillera/native.h"
+#endif
+#ifdef NETPLAY_SUPPORT
+#include "netplay.h"
+#endif
 
 // Wrapper struct to make generic XvImage vs XImage
 struct Image
@@ -1574,6 +1581,68 @@ void S9xLatchJSEvent ()
 	GUI.js_event_latch = TRUE;
 }
 
+#if defined(NATIVE_KAILLERA) || defined(NETPLAY_SUPPORT)
+static void send_netplay_text(const std::string &text)
+{
+#ifdef NATIVE_KAILLERA
+    if (S9xKailleraCommand(text))
+        return;
+#endif
+#ifdef NETPLAY_SUPPORT
+    if (NetPlay.ChatActive)
+        S9xNPSendChat(text.c_str());
+#endif
+}
+
+static bool handle_chat_key(XKeyEvent &event)
+{
+    static bool editing = false;
+    static std::string text;
+#ifndef NATIVE_KAILLERA
+    if (!NetPlay.ChatActive)
+    {
+        editing = false;
+        return false;
+    }
+#endif
+    if (event.type == KeyRelease)
+        return false;
+
+    char input[16];
+    KeySym key;
+    const int count = XLookupString(&event, input, sizeof(input), &key, nullptr);
+    if (!editing)
+    {
+        if ((event.state & ControlMask) && (key == XK_t || key == XK_T))
+        {
+            editing = true;
+            text.clear();
+            S9xSetInfoStringChat("Kaillera /help > ");
+            return true;
+        }
+        return false;
+    }
+
+    if (key == XK_Escape || key == XK_Return || key == XK_KP_Enter)
+    {
+        editing = false;
+        S9xSetInfoString("");
+        if (key != XK_Escape && !text.empty())
+            send_netplay_text(text);
+    }
+    else
+    {
+        if (key == XK_BackSpace && !text.empty())
+            text.pop_back();
+        else if (count > 0 && isprint(static_cast<unsigned char>(input[0])) &&
+                 text.size() + count <= CHAT_INPUT_MAX_LEN)
+            text.append(input, count);
+        S9xSetInfoStringChat(("> " + text).c_str());
+    }
+    return true;
+}
+#endif
+
 void S9xProcessEvents (bool8 block)
 {
 	// Kick the screensaver if a joystick event occurred
@@ -1594,6 +1663,10 @@ void S9xProcessEvents (bool8 block)
 		{
 			case KeyPress:
 			case KeyRelease:
+#if defined(NATIVE_KAILLERA) || defined(NETPLAY_SUPPORT)
+                if (handle_chat_key(event.xkey))
+                    break;
+#endif
 				S9xReportButton(((event.xkey.state & (ShiftMask | Mod1Mask | ControlMask | Mod4Mask)) << 8) | event.xkey.keycode, event.type == KeyPress);
 			#if 1
 				{

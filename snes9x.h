@@ -297,6 +297,14 @@ struct SSettings
 	bool8	WrongMovieStateProtection;
 	bool8	ChatRecordEnabled;
 	bool8	ChatPlaybackEnabled;
+    bool8   HideNetplayChat;
+    bool8   AutoRecordMovieOnLoad;
+    bool8   AutoRecordNetplayMovie;
+    bool8   AutoStopMovieOnNetplayEnd;
+    bool8   AllowNetplaySRAMSave;
+    bool8   BlockSRAMSave;
+    bool8   KailleraTransferSRAM;
+    bool8   KailleraDisableStateTransfer;
 	bool8	DumpStreams;
 	int		DumpStreamsMaxFrames;
 

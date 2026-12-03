@@ -38,8 +38,10 @@
 #include "display.h"
 #include "sha256.h"
 #include "snapshot.h"
-#ifdef NETPLAY_SUPPORT
-#include "../win32/kaillera.h"
+#if defined(NETPLAY_SUPPORT) && defined(__WIN32__)
+#include "win32/kaillera.h"
+#elif defined(NATIVE_KAILLERA)
+#include "kaillera/native.h"
 #endif
 
 #ifndef SET_UI_COLOR
@@ -1852,6 +1854,8 @@ void CMemory::ClearSRAM (bool8 onlyNonSavedSRAM)
 
 bool8 CMemory::LoadSRAM (const char *filename)
 {
+    if (!Settings.NetPlay)
+        Settings.BlockSRAMSave = false;
 	FILE	*file;
 	int		size, len;
 
@@ -1922,8 +1926,23 @@ bool8 CMemory::LoadSRAM (const char *filename)
 	return (TRUE);
 }
 
+bool CMemory::SaveROM(const char *filename)
+{
+    if (!filename || !*filename || !ROM || !CalculatedSize || Settings.StopEmulation)
+        return false;
+
+    FILE *file = fopen(filename, "wb");
+    if (!file)
+        return false;
+    const bool wrote = fwrite(ROM, 1, CalculatedSize, file) == CalculatedSize;
+    return fclose(file) == 0 && wrote;
+}
+
 bool8 CMemory::SaveSRAM (const char *filename)
 {
+	if (Settings.BlockSRAMSave && !Settings.AllowNetplaySRAMSave)
+		return FALSE;
+
 	if (Settings.SuperFX && ROMType < 0x15) // doesn't have SRAM
 		return (TRUE);
 
@@ -2033,6 +2052,7 @@ void CMemory::ParseSNESHeader (uint8 *RomHeader)
 	ROMSpeed  = bs ? RomHeader[0x28] : RomHeader[0x25];
 	ROMType   = bs ? 0xE5 /* BS-X */ : RomHeader[0x26];
 	ROMRegion = bs ? 0               : RomHeader[0x29];
+    ROMRevision = bs ? 0               : RomHeader[0x2B];
 
 	ROMChecksum           = RomHeader[0x2E] + (RomHeader[0x2F] << 8);
 	ROMComplementChecksum = RomHeader[0x2C] + (RomHeader[0x2D] << 8);
@@ -3982,7 +4002,7 @@ void CMemory::CheckForAnyPatch(const char *rom_filename, bool8 header, int32 &ro
     if (Settings.NoPatch)
         return;
 
-#ifdef NETPLAY_SUPPORT
+#if (defined(NETPLAY_SUPPORT) && defined(__WIN32__)) || defined(NATIVE_KAILLERA)
     // Disable patch loading during Kaillera sessions to prevent desynchronization
     if (S9xKailleraIsActive())
         return;

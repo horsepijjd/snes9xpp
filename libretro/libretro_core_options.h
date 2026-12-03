@@ -82,6 +82,13 @@ struct retro_core_option_definition option_defs_us[] = {
       "4:3"
    },
    {
+      "snes9x_zsnes_text",
+      "Use ZSNES Text",
+      "Use the ZSNES font for emulator messages drawn in the game image.",
+      { { "disabled", NULL }, { "enabled", NULL }, { NULL, NULL } },
+      "disabled"
+   },
+   {
       "snes9x_overscan",
       "Crop Overscan",
       "Remove the ~8 pixel borders at the top and bottom of the screen, typically unused by games and hidden by the bezel of a standard-definition television. 'Auto' will attempt to detect and crop overscan based on the current content.",

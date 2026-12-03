@@ -43,6 +43,20 @@ struct EmuConfig
     bool pause_emulation_when_unfocused;
 
     bool show_frame_rate;
+    bool use_zsnes_font;
+    bool record_movie_chat;
+    bool play_movie_chat;
+    bool auto_record_movie;
+    bool auto_record_netplay_movie;
+    bool auto_stop_netplay_movie;
+    bool hide_netplay_chat;
+    bool kaillera_transfer_sram;
+    bool allow_client_sram_save;
+    bool kaillera_disable_state_transfer;
+    bool use_old_cheats_format;
+    bool force_text_color;
+    int forced_text_color;
+    int outline_color;
     bool show_indicators;
     bool show_pressed_keys;
     bool show_time;

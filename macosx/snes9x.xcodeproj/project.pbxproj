@@ -36,6 +36,7 @@
 		30714721230E379600917F82 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 30714720230E379600917F82 /* main.m */; };
 		30714729230E387700917F82 /* mac-os.h in Headers */ = {isa = PBXBuildFile; fileRef = EAECB68204AC7FCE00A80003 /* mac-os.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		307C860B22D22C87001B879E /* libz.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 307C860A22D22C87001B879E /* libz.tbd */; };
+		B71D5F8D1B3C45390003000C /* libcurl.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C45390002000C /* libcurl.tbd */; };
 		307C860C22D23A5B001B879E /* mac-file.mm in Sources */ = {isa = PBXBuildFile; fileRef = EA2DBC0C0510ABE700A80003 /* mac-file.mm */; };
 		307C861222D27C53001B879E /* tileimpl-n1x1.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 307C860D22D27C53001B879E /* tileimpl-n1x1.cpp */; };
 		307C861422D27C53001B879E /* tileimpl.h in Headers */ = {isa = PBXBuildFile; fileRef = 307C860E22D27C53001B879E /* tileimpl.h */; };
@@ -241,6 +242,19 @@
 		30F72A8E29CCF8E2000235A8 /* S9xHexNumberFormatter.m in Sources */ = {isa = PBXBuildFile; fileRef = 30F72A8D29CCF8E2000235A8 /* S9xHexNumberFormatter.m */; };
 		30F72BE929CF588B000235A8 /* S9xOpenMultipleViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 30F72BE729CF588B000235A8 /* S9xOpenMultipleViewController.m */; };
 		30F72BEA29CF588B000235A8 /* S9xOpenMultipleViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 30F72BE829CF588B000235A8 /* S9xOpenMultipleViewController.xib */; };
+		B71D5F8D1B3C453900030001 /* chat.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020001 /* chat.cpp */; };
+		B71D5F8D1B3C453900030002 /* native.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020002 /* native.cpp */; };
+		B71D5F8D1B3C453900030003 /* k_socket.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020003 /* k_socket.cpp */; };
+		B71D5F8D1B3C453900030004 /* kaillera_core.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020004 /* kaillera_core.cpp */; };
+		B71D5F8D1B3C453900030005 /* netplay.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020005 /* netplay.cpp */; };
+		B71D5F8D1B3C453900030006 /* server.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020006 /* server.cpp */; };
+		B71D5F8D1B3C453900030007 /* movie_avi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020007 /* movie_avi.cpp */; };
+		B71D5F8D1B3C453900030008 /* avi_writer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020008 /* avi_writer.cpp */; };
+		B71D5F8D1B3C453900030008 /* directory.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020008 /* directory.cpp */; };
+		B71D5F8D1B3C453900030009 /* krec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020009 /* krec.cpp */; };
+		B71D5F8D1B3C45390003000A /* p2p_core.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C45390002000A /* p2p_core.cpp */; };
+		B71D5F8D1B3C45390003000B /* p2p_instruction.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C45390002000B /* p2p_instruction.cpp */; };
+		B71D5F8D1B3C45390003000D /* S9xKailleraWindow.m in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C45390002000D /* S9xKailleraWindow.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -308,6 +322,7 @@
 		30714720230E379600917F82 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		30714722230E379600917F82 /* Snes9x.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Snes9x.entitlements; sourceTree = "<group>"; };
 		307C860A22D22C87001B879E /* libz.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libz.tbd; path = usr/lib/libz.tbd; sourceTree = SDKROOT; };
+		B71D5F8D1B3C45390002000C /* libcurl.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libcurl.tbd; path = usr/lib/libcurl.tbd; sourceTree = SDKROOT; };
 		307C860D22D27C53001B879E /* tileimpl-n1x1.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = "tileimpl-n1x1.cpp"; sourceTree = "<group>"; usesTabs = 1; };
 		307C860E22D27C53001B879E /* tileimpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = tileimpl.h; sourceTree = "<group>"; usesTabs = 1; };
 		307C860F22D27C53001B879E /* tileimpl-n2x1.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = "tileimpl-n2x1.cpp"; sourceTree = "<group>"; usesTabs = 1; };
@@ -572,6 +587,20 @@
 		EAECB68904AC7FCE00A80003 /* mac-stringtools.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; lineEnding = 0; path = "mac-stringtools.h"; sourceTree = "<group>"; };
 		F5C108DD0386806001A80002 /* QuickTime.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuickTime.framework; path = /System/Library/Frameworks/QuickTime.framework; sourceTree = "<absolute>"; };
 		F5FC76BD03873BBF01A80002 /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = /System/Library/Frameworks/IOKit.framework; sourceTree = "<absolute>"; };
+		B71D5F8D1B3C453900020001 /* chat.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = chat.cpp; path = chat.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C453900020002 /* native.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = native.cpp; path = kaillera/native.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C453900020003 /* k_socket.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = k_socket.cpp; path = n02/common/k_socket.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C453900020004 /* kaillera_core.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = kaillera_core.cpp; path = n02/kcore/kaillera_core.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C453900020005 /* netplay.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = netplay.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C453900020006 /* server.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = server.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C453900020007 /* movie_avi.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = movie_avi.cpp; path = common/movie_avi.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C453900020008 /* avi_writer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = avi_writer.cpp; path = common/avi_writer.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C453900020008 /* directory.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = directory.cpp; path = kaillera/directory.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C453900020009 /* krec.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = krec.cpp; path = kaillera/krec.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C45390002000A /* p2p_core.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = p2p_core.cpp; path = n02/core/p2p_core.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C45390002000B /* p2p_instruction.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = p2p_instruction.cpp; path = n02/core/p2p_instruction.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C45390002000D /* S9xKailleraWindow.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = S9xKailleraWindow.m; sourceTree = "<group>"; };
+		B71D5F8D1B3C45390002000E /* S9xKailleraWindow.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = S9xKailleraWindow.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -600,6 +629,7 @@
 				307C861D22D29DD2001B879E /* GLUT.framework in Frameworks */,
 				307C861B22D29D6D001B879E /* IOKit.framework in Frameworks */,
 				307C860B22D22C87001B879E /* libz.tbd in Frameworks */,
+				B71D5F8D1B3C45390003000C /* libcurl.tbd in Frameworks */,
 				3045A1EF22D03C4B0092B97D /* Cocoa.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -675,6 +705,7 @@
 				307C861C22D29DD2001B879E /* GLUT.framework */,
 				307C861A22D29D6D001B879E /* IOKit.framework */,
 				307C860A22D22C87001B879E /* libz.tbd */,
+				B71D5F8D1B3C45390002000C /* libcurl.tbd */,
 				3045A1EE22D03C4B0092B97D /* Cocoa.framework */,
 				3045A1EC22D03C430092B97D /* AppKit.framework */,
 			);
@@ -688,6 +719,8 @@
 				600546BE250F8F1700EC0977 /* S9xPreferences */,
 				30C49EF6250C0F2B007D04F8 /* Snes9xDebug.entitlements */,
 				30714717230E379500917F82 /* AppDelegate.h */,
+				B71D5F8D1B3C45390002000D /* S9xKailleraWindow.m */,
+				B71D5F8D1B3C45390002000E /* S9xKailleraWindow.h */,
 				30714718230E379500917F82 /* AppDelegate.m */,
 				3071471A230E379600917F82 /* Assets.xcassets */,
 				3071471C230E379600917F82 /* MainMenu.xib */,
@@ -942,6 +975,18 @@
 				EAE061B20526CCB900A80003 /* messages.h */,
 				EAE061B30526CCB900A80003 /* missing.h */,
 				EA813E9A066F50A5004F99B5 /* movie.cpp */,
+				B71D5F8D1B3C453900020008 /* directory.cpp */,
+				B71D5F8D1B3C453900020009 /* krec.cpp */,
+				B71D5F8D1B3C45390002000A /* p2p_core.cpp */,
+				B71D5F8D1B3C45390002000B /* p2p_instruction.cpp */,
+				B71D5F8D1B3C453900020007 /* movie_avi.cpp */,
+				B71D5F8D1B3C453900020008 /* avi_writer.cpp */,
+				B71D5F8D1B3C453900020006 /* server.cpp */,
+				B71D5F8D1B3C453900020005 /* netplay.cpp */,
+				B71D5F8D1B3C453900020004 /* kaillera_core.cpp */,
+				B71D5F8D1B3C453900020003 /* k_socket.cpp */,
+				B71D5F8D1B3C453900020002 /* native.cpp */,
+				B71D5F8D1B3C453900020001 /* chat.cpp */,
 				EA813E86066F5076004F99B5 /* movie.h */,
 				BF0B39DE1FA580F9002B04D3 /* msu1.cpp */,
 				BF0B39E21FA58124002B04D3 /* msu1.h */,
@@ -1313,6 +1358,7 @@
 				306937D02636253900007ABB /* S9xPreferencesTabViewController.m in Sources */,
 				30714721230E379600917F82 /* main.m in Sources */,
 				306937CA2635EE5800007ABB /* S9xDisplayPreferencesViewController.m in Sources */,
+				B71D5F8D1B3C45390003000D /* S9xKailleraWindow.m in Sources */,
 				30714719230E379500917F82 /* AppDelegate.m in Sources */,
 				306937DC26362B2400007ABB /* S9xSoundPreferencesViewController.m in Sources */,
 				3082C42A2379199F0081CA7C /* S9xApplication.m in Sources */,
@@ -1375,6 +1421,18 @@
 				30D15D4322CE6B74005BC352 /* loadzip.cpp in Sources */,
 				30D15D4522CE6B74005BC352 /* memmap.cpp in Sources */,
 				30D15D4622CE6B74005BC352 /* movie.cpp in Sources */,
+				B71D5F8D1B3C453900030008 /* directory.cpp in Sources */,
+				B71D5F8D1B3C453900030009 /* krec.cpp in Sources */,
+				B71D5F8D1B3C45390003000A /* p2p_core.cpp in Sources */,
+				B71D5F8D1B3C45390003000B /* p2p_instruction.cpp in Sources */,
+				B71D5F8D1B3C453900030007 /* movie_avi.cpp in Sources */,
+				B71D5F8D1B3C453900030008 /* avi_writer.cpp in Sources */,
+				B71D5F8D1B3C453900030006 /* server.cpp in Sources */,
+				B71D5F8D1B3C453900030005 /* netplay.cpp in Sources */,
+				B71D5F8D1B3C453900030004 /* kaillera_core.cpp in Sources */,
+				B71D5F8D1B3C453900030003 /* k_socket.cpp in Sources */,
+				B71D5F8D1B3C453900030002 /* native.cpp in Sources */,
+				B71D5F8D1B3C453900030001 /* chat.cpp in Sources */,
 				30D15D4722CE6B74005BC352 /* msu1.cpp in Sources */,
 				30D15D4822CE6B74005BC352 /* obc1.cpp in Sources */,
 				30D15D4922CE6B74005BC352 /* ppu.cpp in Sources */,

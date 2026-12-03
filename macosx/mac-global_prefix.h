@@ -27,6 +27,10 @@
 #undef	WRITE_DWORD
 
 #define ZLIB
+#define NATIVE_KAILLERA
+#define MOVIE_AVI_SUPPORT
+#define NETPLAY_SUPPORT
+#define HAVE_MKSTEMP
 #define UNZIP_SUPPORT
 #define	JMA_SUPPORT
 #define USE_OPENGL

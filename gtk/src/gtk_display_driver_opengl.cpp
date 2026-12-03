@@ -138,7 +138,7 @@ void S9xOpenGLDisplayDriver::update(uint16_t *buffer, int width, int height, int
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
-    if (S9xImGuiRunning())
+    if (S9xImGuiRunning() && !Settings.AutoDisplayMessages)
     {
         ImGui_ImplOpenGL3_NewFrame();
         if (S9xImGuiDraw(context->width, context->height))

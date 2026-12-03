@@ -340,7 +340,7 @@ void EmuCanvasVulkan::recreateUIAssets()
         ImGui::DestroyContext();
     }
 
-    if (config->display_messages != EmuConfig::eOnscreen)
+    if (config->display_messages != EmuConfig::eOnscreen || config->use_zsnes_font || config->force_text_color)
         return;
 
     initImGui();

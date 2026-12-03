@@ -28,6 +28,12 @@
 #include <OpenGL/glext.h>
 
 #import "snes9x.h"
+#include "kaillera/native.h"
+#include "kaillera/browser.h"
+#include "common/movie_avi.h"
+#include <mutex>
+
+static std::mutex kailleraMutex;
 #import "memmap.h"
 #import "apu.h"
 #import "controls.h"
@@ -56,6 +62,8 @@
 #import "mac-keyboard.h"
 #import "mac-musicbox.h"
 #import "mac-netplay.h"
+#undef NP_MAX_CLIENTS
+#include "netplay.h"
 #import "mac-render.h"
 #import "mac-screenshot.h"
 #import "mac-snes9x.h"
@@ -314,6 +322,9 @@ static void * MacSnes9xThread (void *)
     Settings.StopEmulation = false;
     s9xthreadrunning = true;
 
+    if (Settings.AutoRecordMovieOnLoad)
+        S9xMovieAutoRecord(0xff, MOVIE_OPT_FROM_RESET, nullptr);
+
     EmulationLoop();
 
     s9xthreadrunning = false;
@@ -352,62 +363,31 @@ static inline void EmulationLoop (void)
 
     MacStartSound();
 
-    if (Settings.NetPlay)
+    while (running)
     {
-//        if (Settings.NetPlayServer)
-//        {
-//            NPServerDetachNetPlayThread();
-//            NPServerStartClients();
-//
-//            while (running)
-//            {
-//                NPServerProcessInput();
-//                S9xMainLoop();
-//            }
-//
-//            NPServerStopNetPlayThread();
-//            NPServerStopServer();
-//        }
-//        else
-//        {
-//            NPClientDetachNetPlayThread();
-//            NPClientNetPlayWaitStart();
-//
-//            while (running)
-//            {
-//                NPClientProcessInput();
-//                S9xMainLoop();
-//            }
-//
-//            NPClientStopNetPlayThread();
-//            NPClientDisconnect();
-//
-//            NPClientRestoreConfig();
-//        }
-    }
-    else
-    {
-        while (running)
+        std::lock_guard<std::mutex> lock(kailleraMutex);
+        S9xKailleraPoll();
+        ProcessInput();
+
+        if (!pauseEmulation || S9xKailleraIsActive())
         {
-            ProcessInput();
-
-            if (!pauseEmulation)
-            {
+            S9xNPFrame frame;
+            if (frame.ready)
                 S9xMainLoop();
-            }
-            else
-            {
-                if (frameAdvance)
-                {
-                    macFrameSkip = 1;
-                    skipFrames = 1;
-                    frameAdvance = false;
-                    S9xMainLoop();
-                    macFrameSkip = storedMacFrameSkip;
-                }
-
-                usleep(Settings.FrameTime);
-            }
+        }
+        else if (frameAdvance && !Settings.NetPlay)
+        {
+            macFrameSkip = 1;
+            skipFrames = 1;
+            frameAdvance = false;
+            S9xMainLoop();
+            macFrameSkip = storedMacFrameSkip;
+        }
+        else
+        {
+            if (NetPlay.Connected)
+                S9xNPWaitForHeartBeatDelay(0);
+            usleep(Settings.FrameTime);
         }
     }
 
@@ -421,7 +401,13 @@ static inline void EmulationLoop (void)
         Settings.DisplayFrameRate = olddisplayframerate;
     }
 
-    S9xMovieShutdown();
+    {
+        std::lock_guard<std::mutex> lock(kailleraMutex);
+        S9xKailleraDisconnect();
+        if (NetPlay.Connected)
+            S9xNPDisconnect();
+        S9xMovieShutdown();
+    }
 }
 //
 //static OSStatus MainEventHandler (EventHandlerCallRef inHandlerCallRef, EventRef inEvent, void *inUserData)
@@ -3390,6 +3376,226 @@ void QuitWithFatalError ( NSString *message)
 - (void)setShowFPS:(BOOL)showFPS
 {
     Settings.DisplayFrameRate = showFPS;
+}
+
+- (void)setUseZSNESText:(BOOL)enabled
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    Settings.UseZSNESFont = enabled;
+}
+
+- (void)applyMovieChatPreferences:(NSUserDefaults *)defaults
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    Settings.ChatRecordEnabled = [defaults boolForKey:@"RecordMovieChat"];
+    Settings.ChatPlaybackEnabled = [defaults boolForKey:@"PlayMovieChat"];
+    Settings.AutoRecordMovieOnLoad = [defaults boolForKey:@"AutoRecordMovieOnLoad"];
+    Settings.AutoRecordNetplayMovie = [defaults boolForKey:@"AutoRecordNetplayMovie"];
+    Settings.AutoStopMovieOnNetplayEnd = [defaults boolForKey:@"AutoStopMovieOnNetplayEnd"];
+    Settings.HideNetplayChat = [defaults boolForKey:@"HideNetplayChat"];
+    Settings.KailleraTransferSRAM = [defaults boolForKey:@"KailleraTransferSRAM"];
+    Settings.KailleraDisableStateTransfer = [defaults boolForKey:@"KailleraDisableStateTransfer"];
+    Settings.AllowNetplaySRAMSave = [defaults boolForKey:@"AllowNetplaySRAMSave"];
+    Settings.UseOldCheatsFormat = [defaults boolForKey:@"UseOldCheatsFormat"];
+}
+
+- (BOOL)exportMovie:(NSURL *)movie toAVI:(NSURL *)destination compressVideo:(BOOL)compressVideo compressAudio:(BOOL)compressAudio
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    return S9xMovieExportAVI(movie.fileSystemRepresentation, destination.fileSystemRepresentation,
+                             {compressVideo == YES, compressAudio == YES});
+}
+
+- (BOOL)writeCurrentROM:(NSURL *)url
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    return Memory.SaveROM(url.fileSystemRepresentation);
+}
+
+- (BOOL)connectTCPNetplay:(NSString *)host port:(NSInteger)port nickname:(NSString *)nickname
+{
+    if (!running || port < 1 || port > 65535)
+        return NO;
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    S9xKailleraDisconnect();
+    snprintf(Settings.NetplayUsername, sizeof(Settings.NetplayUsername), "%s", nickname.UTF8String);
+    return S9xNPConnectToServer(host.UTF8String, static_cast<int>(port), Memory.ROMName);
+}
+
+- (void)disconnectNetplay
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    S9xKailleraDisconnect();
+    if (NetPlay.Connected)
+        S9xNPDisconnect();
+}
+
+static NSString *KailleraString(const std::string &value)
+{
+    return [NSString stringWithUTF8String:value.c_str()] ?: @"";
+}
+
+static NSArray<NSString *> *KailleraCells(const std::vector<std::string> &values)
+{
+    NSMutableArray<NSString *> *cells = [NSMutableArray array];
+    for (const auto &value : values)
+        [cells addObject:KailleraString(value)];
+    return cells;
+}
+
+- (BOOL)connectKaillera:(NSString *)host port:(NSInteger)port nickname:(NSString *)nickname speed:(NSInteger)speed
+{
+    if (port < 1 || port > 65535)
+        return NO;
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    return S9xKailleraConnect(host.UTF8String, static_cast<int>(port), nickname.UTF8String, static_cast<int>(speed));
+}
+
+- (NSArray<NSDictionary *> *)kailleraDirectory:(BOOL)waiting error:(NSString **)error
+{
+    const auto listing = S9xKailleraFetchDirectory(waiting == YES);
+    if (error && !listing.error.empty())
+        *error = KailleraString(listing.error);
+    NSMutableArray *rows = [NSMutableArray array];
+    for (const auto &entry : listing.entries)
+        [rows addObject:@{
+            @"name": KailleraString(entry.name), @"host": KailleraString(entry.host), @"port": @(entry.port),
+            @"server": KailleraString(entry.server), @"emulator": KailleraString(entry.emulator), @"owner": KailleraString(entry.owner),
+            @"cells": KailleraCells(KailleraBrowser::columns(entry, waiting == YES))
+        }];
+    return rows;
+}
+
+- (BOOL)connectKailleraListing:(NSDictionary *)entry nickname:(NSString *)nickname speed:(NSInteger)speed
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    KailleraListing selected;
+    selected.name = [entry[@"name"] UTF8String];
+    selected.host = [entry[@"host"] UTF8String];
+    selected.port = [entry[@"port"] intValue];
+    selected.emulator = [entry[@"emulator"] UTF8String];
+    selected.owner = [entry[@"owner"] UTF8String];
+    return S9xKailleraConnectToListing(selected, nickname.UTF8String, static_cast<int>(speed));
+}
+
+- (BOOL)openKailleraPeer:(NSString *)host port:(NSInteger)port nickname:(NSString *)nickname
+{
+    if (port < 1 || port > 65535)
+        return NO;
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    return running && S9xKailleraOpenPeer(host.UTF8String, static_cast<int>(port), nickname.UTF8String);
+}
+
+- (void)recordNextKailleraGame:(NSURL *)destination
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    S9xKailleraRecordNextGame(destination ? destination.fileSystemRepresentation : "");
+}
+
+- (BOOL)playKailleraRecording:(NSURL *)source
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    return running && S9xKailleraPlayRecording(source.fileSystemRepresentation);
+}
+
+- (NSDictionary *)kailleraView
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    S9xKailleraPoll();
+    const auto view = S9xKailleraGetView();
+    NSMutableArray *rooms = [NSMutableArray array];
+    for (const auto &game : S9xKailleraRooms())
+        [rooms addObject:@{@"id": @(game.id), @"cells": KailleraCells(KailleraBrowser::columns(game))}];
+    auto roster = [&](bool room) {
+        NSMutableArray *rows = [NSMutableArray array];
+        for (const auto &user : S9xKailleraUsers(room))
+            [rows addObject:@{@"id": @(user.id), @"cells": KailleraCells(KailleraBrowser::columns(user, room, view.frame_delay))}];
+        return rows;
+    };
+    return @{
+        @"connected": @(view.connected), @"loggedIn": @(view.logged_in), @"room": @(view.in_room),
+        @"peer": @(view.peer), @"hosting": @(view.hosting), @"playing": @(view.playing), @"ready": @(view.ready),
+        @"loaded": @(running && view.loaded), @"address": KailleraString(view.address),
+        @"game": KailleraString(view.room_name), @"notice": KailleraString(view.notice),
+        @"recording": KailleraString(view.recording_path), @"games": rooms,
+        @"users": roster(false), @"players": roster(true),
+        @"lobbyChat": KailleraCells(S9xKailleraLobbyChat()), @"roomChat": KailleraCells(S9xKailleraRoomChat())
+    };
+}
+
+- (void)sendKailleraMessage:(NSString *)text room:(BOOL)room
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    S9xKailleraSendRoomOrLobbyChat(text.UTF8String, room == YES);
+}
+
+- (void)kickKailleraPlayer:(unsigned short)player
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    S9xKailleraKickPlayer(player);
+}
+
+- (NSInteger)pingKaillera:(NSString *)host port:(NSInteger)port
+{
+    if (port < 1 || port > 65535)
+        return -1;
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    return S9xKailleraPing(host.UTF8String, static_cast<int>(port));
+}
+
+- (NSString *)kailleraRecordingFolder
+{
+    NSURL *support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
+                                                          inDomains:NSUserDomainMask].firstObject;
+    NSString *base = support.path ?: NSHomeDirectory();
+    return [base stringByAppendingPathComponent:@"Snes9x/Kaillera Recordings"];
+}
+
+- (NSArray<NSDictionary *> *)kailleraRecordingsAt:(NSString *)path
+{
+    NSMutableArray *rows = [NSMutableArray array];
+    for (const auto &item : KailleraBrowser::list_recordings(path.fileSystemRepresentation))
+        [rows addObject:@{@"path": KailleraString(item.path), @"cells": KailleraCells(KailleraBrowser::columns(item))}];
+    return rows;
+}
+
+- (void)joinKailleraRoom:(unsigned int)room
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    S9xKailleraJoinRoom(room);
+}
+
+- (void)createKailleraRoom
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    S9xKailleraCreateRoom();
+}
+
+- (void)startKailleraGame
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    S9xKailleraStartGame();
+}
+
+- (void)leaveKailleraRoom
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    S9xKailleraLeaveRoom();
+}
+
+- (void)syncKailleraSRAM
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    S9xKailleraSendSRAM();
+}
+
+- (void)sendKailleraChat:(NSString *)text
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    if (NetPlay.ChatActive)
+        S9xNPSendChat(text.UTF8String);
+    else
+        S9xKailleraSendChat(text.UTF8String);
 }
 
 - (void)setVideoMode:(int)mode

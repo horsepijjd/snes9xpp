@@ -57,6 +57,9 @@
     <ClInclude Include="..\sha256.h">
       <Filter>Emu</Filter>
     </ClInclude>
+    <ClInclude Include="kaillera_game_names.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
     <ClInclude Include="..\bml.h">
       <Filter>Emu</Filter>
     </ClInclude>
@@ -82,6 +85,15 @@
       <Filter>GUI</Filter>
     </ClInclude>
     <ClInclude Include="AVIOutput.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
+    <ClInclude Include="avi_acm.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
+    <ClInclude Include="..\common\avi_audio.h">
+      <Filter>GUI</Filter>
+    </ClInclude>
+    <ClInclude Include="..\common\avi_writer.h">
       <Filter>GUI</Filter>
     </ClInclude>
     <ClInclude Include="InputCustom.h">
@@ -557,10 +569,19 @@
     <ClCompile Include="AVIOutput.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
+    <ClCompile Include="avi_acm.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="..\common\avi_writer.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
     <ClCompile Include="InputCustom.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="kaillera.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="kaillera_game_names.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="chat_input.cpp">
@@ -737,7 +758,7 @@
     <ClCompile Include="..\vulkan\slang_preset_ini.cpp">
       <Filter>GUI\VideoDriver\Vulkan</Filter>
     </ClCompile>
-    <ClCompile Include="..\vulkan\slang_preset_test.cpp">
+    <ClCompile Include="..\tests\slang_preset_test.cpp">
       <Filter>GUI\VideoDriver\Vulkan</Filter>
     </ClCompile>
     <ClCompile Include="..\vulkan\slang_shader.cpp">

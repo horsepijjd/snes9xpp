@@ -439,6 +439,16 @@ void Snes9xPreferences::move_settings_to_dialog()
     set_spin("osd_size",                   config->osd_size);
     set_check("change_display_resolution", config->change_display_resolution);
     set_check("scale_to_fit",              config->scale_to_fit);
+    set_check("zsnes_font", Settings.UseZSNESFont);
+    set_check("force_text_color", Settings.ForceTextColor);
+    auto show_color = [&](const char *widget, uint32 color) {
+        Gdk::RGBA rgba;
+        rgba.set_rgba(((color >> 16) & 255) / 255.0, ((color >> 8) & 255) / 255.0,
+                      (color & 255) / 255.0, 1.0);
+        get_object<Gtk::ColorButton>(widget)->set_rgba(rgba);
+    };
+    show_color("text_color", Settings.ForcedTextColorRGB);
+    show_color("outline_color", Settings.OutlineColorRGB);
     set_check("overscan",                  config->overscan);
     set_check("multithreading",            config->multithreading);
     enable_widget("num_threads", get_check("multithreading"));
@@ -624,6 +634,17 @@ void Snes9xPreferences::get_settings_from_dialog()
     config->osd_size                  = get_spin("osd_size");
     config->scale_to_fit              = get_check("scale_to_fit");
     config->overscan                  = get_check("overscan");
+    Settings.ShowOverscan = config->overscan;
+    Settings.UseZSNESFont = get_check("zsnes_font");
+    Settings.ForceTextColor = get_check("force_text_color");
+    auto selected_color = [&](const char *widget) {
+        auto rgba = get_object<Gtk::ColorButton>(widget)->get_rgba();
+        return (uint32(rgba.get_red() * 255 + 0.5) << 16) |
+               (uint32(rgba.get_green() * 255 + 0.5) << 8) |
+               uint32(rgba.get_blue() * 255 + 0.5);
+    };
+    Settings.ForcedTextColorRGB = selected_color("text_color");
+    Settings.OutlineColorRGB = selected_color("outline_color");
     config->maintain_aspect_ratio     = get_check("maintain_aspect_ratio");
     config->aspect_ratio              = get_combo("aspect_ratio");
     config->scale_method              = get_combo("scale_method_combo");

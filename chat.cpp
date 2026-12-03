@@ -9,22 +9,41 @@
 #include "movie.h"
 #include "display.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SNES9X_QT) && !defined(__LIBRETRO__)
 #include "win32/kaillera.h"
 #endif
 
 static bool8 S9xChatDisplayEnabled(void)
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SNES9X_QT) && !defined(__LIBRETRO__)
 	return KailleraConfig.ShowChatInOSD;
 #else
-	return TRUE;
+	return !Settings.HideNetplayChat;
 #endif
 }
 
 #include <stdio.h>
 #include <string.h>
 #include <string>
+#include <algorithm>
+
+void S9xChatDisplay(const char *name, const char *message)
+{
+    if (!S9xChatDisplayEnabled())
+        return;
+
+    std::string line;
+    if (name && *name)
+    {
+        line = name;
+        line += Settings.UseZSNESFont ? ">" : ": ";
+    }
+    line.append(message, std::min<size_t>(strlen(message), name ? CHAT_INPUT_MAX_LEN : 512));
+    if (Settings.UseZSNESFont)
+        S9xSetInfoStringChat(line.c_str());
+    else
+        S9xSetInfoString(line.c_str());
+}
 
 #define CHAT_VERSION 1
 #define CHAT_MESSAGE_HEADER_SIZE 8

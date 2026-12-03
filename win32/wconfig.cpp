@@ -115,6 +115,7 @@ void WinSetDefaultValues() {
 #endif
 
   KailleraConfig.TransferSRAM = TRUE;
+  KailleraConfig.DisableStateTransfer = FALSE;
   KailleraConfig.ShowChatInOSD = TRUE;
   KailleraConfig.AutoRecordMovie = FALSE;
   KailleraConfig.AutoStopMovieOnEnd = FALSE;
@@ -1642,6 +1643,8 @@ void WinRegisterConfigItems() {
 #define CATEGORY "Netplay\\Kaillera"
   AddBool2C("TransferSRAM", KailleraConfig.TransferSRAM, TRUE,
             "Send SRAM to peers at session start (player 1 only)");
+  AddBool2C("DisableStateTransfer", KailleraConfig.DisableStateTransfer, FALSE,
+            "Disable savestate transfers if any player enables this option");
   AddBool2C("ShowChatInOSD", KailleraConfig.ShowChatInOSD, TRUE,
             "Display incoming Kaillera chat messages in the OSD");
   AddBool2C("AutoRecordMovie", KailleraConfig.AutoRecordMovie, FALSE,

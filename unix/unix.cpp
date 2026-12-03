@@ -52,6 +52,21 @@
 #include "display.h"
 #include "conffile.h"
 #include "fscompat.h"
+#include "common/movie_avi.h"
+static const char *avi_path;
+static MovieAviOptions avi_options;
+#ifdef NATIVE_KAILLERA
+#include "kaillera/native.h"
+#include "kaillera/directory.h"
+static const char *kaillera_host;
+static const char *kaillera_nick;
+static int kaillera_port;
+static int kaillera_list = -1;
+static bool kaillera_peer;
+static const char *record_krec;
+static const char *play_krec;
+#endif
+static const char *save_rom_path;
 #ifdef NETPLAY_SUPPORT
 #include "netplay.h"
 #endif
@@ -382,12 +397,71 @@ void S9xExtraUsage (void)
 	S9xMessage(S9X_INFO, S9X_USAGE, "-rwgranularity                  Rewind granularity in frames");
 	S9xMessage(S9X_INFO, S9X_USAGE, "");
 
+    puts("-zsnesfont                      Use ZSNES text");
+    puts("-movieavi <filename>            Write AVI while playing an SMV selected with -playmovie");
+    puts("-avi-raw-video                  Store uncompressed AVI video");
+    puts("-avi-pcm-audio                  Store uncompressed AVI audio");
+    puts("-saverom <filename>             Export the current patched ROM to an .sfc file");
+#ifdef NATIVE_KAILLERA
+    puts("-kaillera <host> <port> <nick>  Connect to a Kaillera server");
+    puts("-kaillera-servers              Print the Kaillera master server list");
+    puts("-kaillera-waiting              Print the public waiting games list");
+    puts("-kaillera-p2p-host PORT NICK    Host a direct Kaillera game");
+    puts("-kaillera-p2p-join HOST PORT NICK  Join a direct Kaillera game");
+    puts("-recordkrec FILE               Record the next Kaillera game");
+    puts("-playkrec FILE                 Replay a Kaillera recording with the matching ROM");
+    puts("Ctrl+T opens chat and commands. /ready starts P2P when both peers are ready.");
+#endif
 	S9xExtraDisplayUsage();
 }
 
 void S9xParseArg (char **argv, int &i, int argc)
 {
-	if (!strcasecmp(argv[i], "-multi"))
+    if (!strcasecmp(argv[i], "-zsnesfont"))
+        Settings.UseZSNESFont = true;
+    else if (!strcasecmp(argv[i], "-movieavi"))
+    {
+        if (i + 1 >= argc)
+            S9xUsage();
+        avi_path = argv[++i];
+    }
+    else if (!strcasecmp(argv[i], "-avi-raw-video"))
+        avi_options.compress_video = false;
+    else if (!strcasecmp(argv[i], "-avi-pcm-audio"))
+        avi_options.compress_audio = false;
+    else if (!strcasecmp(argv[i], "-saverom"))
+    {
+        if (i + 1 >= argc)
+            S9xUsage();
+        save_rom_path = argv[++i];
+    }
+#ifdef NATIVE_KAILLERA
+    else if (!strcasecmp(argv[i], "-kaillera-servers") || !strcasecmp(argv[i], "-kaillera-waiting"))
+        kaillera_list = !strcasecmp(argv[i], "-kaillera-waiting");
+    else if (!strcasecmp(argv[i], "-recordkrec") || !strcasecmp(argv[i], "-playkrec"))
+    {
+        const bool play = !strcasecmp(argv[i], "-playkrec");
+        if (i + 1 >= argc)
+            S9xUsage();
+        (play ? play_krec : record_krec) = argv[++i];
+    }
+    else if (!strcasecmp(argv[i], "-kaillera") || !strcasecmp(argv[i], "-kaillera-p2p-host") ||
+             !strcasecmp(argv[i], "-kaillera-p2p-join"))
+    {
+        kaillera_peer = strcasecmp(argv[i], "-kaillera") != 0;
+        const bool hosting = !strcasecmp(argv[i], "-kaillera-p2p-host");
+        if (i + (hosting ? 2 : 3) >= argc)
+            S9xUsage();
+        kaillera_host = hosting ? "" : argv[++i];
+        char *end;
+        const long port = strtol(argv[++i], &end, 10);
+        if (*end || port < 1 || port > 65535)
+            S9xUsage();
+        kaillera_port = port;
+        kaillera_nick = argv[++i];
+    }
+#endif
+    else if (!strcasecmp(argv[i], "-multi"))
 		Settings.Multi = TRUE;
 	else
 	if (!strcasecmp(argv[i], "-carta"))
@@ -808,16 +882,6 @@ void S9xAutoSaveSRAM (void)
 
 void S9xSyncSpeed (void)
 {
-#ifndef NOSOUND
-	if (Settings.SoundSync)
-	{
-		return;
-	}
-#endif
-
-	if (Settings.DumpStreams)
-		return;
-
 #ifdef NETPLAY_SUPPORT
 	if (Settings.NetPlay && NetPlay.Connected)
 	{
@@ -869,6 +933,14 @@ void S9xSyncSpeed (void)
 		return;
 	}
 #endif
+
+#ifndef NOSOUND
+	if (Settings.SoundSync)
+		return;
+#endif
+
+	if (Settings.DumpStreams)
+		return;
 
 	if (Settings.HighSpeedSeek > 0)
 		Settings.HighSpeedSeek--;
@@ -1583,6 +1655,9 @@ bool8 S9xOpenSoundDevice (void)
 
 void S9xExit (void)
 {
+#ifdef NATIVE_KAILLERA
+    S9xKailleraDisconnect();
+#endif
 	S9xMovieShutdown();
 
 	S9xSetSoundMute(TRUE);
@@ -1675,6 +1750,19 @@ int main (int argc, char **argv)
 
 	S9xLoadConfigFiles(argv, argc);
 	rom_filename = S9xParseArgs(argv, argc);
+#ifdef NATIVE_KAILLERA
+    if (kaillera_list >= 0)
+    {
+        const auto list = S9xKailleraFetchDirectory(kaillera_list == 1);
+        for (const auto &entry : list.entries)
+            printf("%s:%d  %s  %s\n", entry.host.c_str(), entry.port, entry.name.c_str(), entry.details.c_str());
+        if (!list.error.empty())
+            fprintf(stderr, "%s\n", list.error.c_str());
+        else if (list.entries.empty())
+            puts("No Kaillera entries listed.");
+        return list.error.empty() ? 0 : 1;
+    }
+#endif
 	S9xDeleteCheats();
 
 	make_snes9x_dirs();
@@ -1751,6 +1839,8 @@ int main (int argc, char **argv)
 
 	CPU.Flags = saved_flags;
 	Settings.StopEmulation = FALSE;
+    if (save_rom_path && !Memory.SaveROM(save_rom_path))
+        fprintf(stderr, "Unable to export the ROM to %s.\n", save_rom_path);
 
 #ifdef DEBUGGER
 	struct sigaction sa;
@@ -1803,11 +1893,33 @@ int main (int argc, char **argv)
 	}
 #endif
 
+#ifdef NATIVE_KAILLERA
+    if (record_krec)
+        S9xKailleraRecordNextGame(record_krec);
+    if (play_krec && !S9xKailleraPlayRecording(play_krec))
+    {
+        fprintf(stderr, "Unable to play Kaillera recording %s. Load the matching ROM.\n", play_krec);
+        return 1;
+    }
+    if (kaillera_host && !(kaillera_peer ? S9xKailleraOpenPeer(kaillera_host, kaillera_port, kaillera_nick) :
+                                          S9xKailleraConnect(kaillera_host, kaillera_port, kaillera_nick)))
+        fprintf(stderr, "Unable to open Kaillera connection %s:%d.\n", kaillera_host, kaillera_port);
+#endif
+    if (!play_smv_filename && !record_smv_filename && !snapshot_filename &&
+        Settings.AutoRecordMovieOnLoad && !Settings.NetPlay
+#ifdef NATIVE_KAILLERA
+        && !play_krec
+#endif
+        )
+        S9xMovieAutoRecord(0xff, MOVIE_OPT_FROM_RESET, nullptr);
+
 	if (play_smv_filename)
 	{
 		uint32	flags = CPU.Flags & (DEBUG_MODE_FLAG | TRACE_FLAG);
-		if (S9xMovieOpen(play_smv_filename, TRUE) != SUCCESS)
-			exit(1);
+        const bool opened = avi_path ? S9xMovieExportAVI(play_smv_filename, avi_path, avi_options)
+                                     : S9xMovieOpen(play_smv_filename, TRUE) == SUCCESS;
+        if (!opened)
+            exit(1);
 		CPU.Flags |= flags;
 	}
 	else
@@ -1850,6 +1962,9 @@ int main (int argc, char **argv)
 
 	while (1)
 	{
+#ifdef NATIVE_KAILLERA
+        S9xKailleraPoll();
+#endif
 	#ifdef NETPLAY_SUPPORT
 		if (NP_Activated)
 		{
@@ -1888,7 +2003,11 @@ int main (int argc, char **argv)
 		if (!Settings.Paused)
 	#endif
 		{
-			if(rewinding)
+            if (rewinding
+#ifdef NATIVE_KAILLERA
+                && !S9xKailleraIsActive()
+#endif
+                )
 			{
 				uint16 joypads[8];
 				for (int i = 0; i < 8; i++)

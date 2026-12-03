@@ -9,6 +9,7 @@
 #endif
 
 #include "kaillera.h"
+#include "kaillera_game_names.h"
 #include "wlanguage.h"
 #include "rsrc/resource.h"
 #include "../snes9x.h"
@@ -20,6 +21,7 @@
 #include "../movie.h"
 #include "../chat.h"
 #include "../memmap.h"
+#include "../sha256.h"
 #include "../fscompat.h"
 #include "../stream.h"
 #include "../kaillera/kailleraclient.h"
@@ -68,10 +70,10 @@ typedef int(WINAPI *PFN_EndGame)(void);
 /* --------------------------------------------------------------------------
  * Constants
  * -------------------------------------------------------------------------- */
-static const char *k_app_name = "Snes9x++ 0.1";
+static const char *k_app_name = "Snes9x++ 0.2";
 static const char *k_file_cache_hdr = "S9XKFILE1";
-static const char *k_game_cache_hdr = "S9XKGAME2";
-static const char *k_game_cache_snes_checksum_hdr = "S9XKGAME3SNES";
+static const char *k_game_cache_hdr = "S9XKGAME5SHA256";
+static const char *k_game_cache_snes_checksum_hdr = "S9XKGAME5SHA256SNES";
 
 /* Special Kaillera game list entries - always shown but not startable */
 static const char *k_away_entry = "*Away (leave messages)";
@@ -184,6 +186,7 @@ struct KailleraRuntime {
   bool startup_sync;
   bool runtime_state_sync;
   bool authoritative; /* true = local player == 1  */
+  bool disable_state_transfer; /* any player vetoed state transfers */
   int local_player;   /* 1-8, 0 = spectator        */
   int runtime_sync_player;
   int num_players;          /* from last modifyPlayValues chunk count */
@@ -258,6 +261,7 @@ struct KailleraRuntime {
     startup_sync = false;
     runtime_state_sync = false;
     authoritative = false;
+    disable_state_transfer = false;
     local_player = 0;
     runtime_sync_player = 0;
     num_players = 0;
@@ -314,7 +318,8 @@ struct KailleraRuntime {
 
   KailleraRuntime()
       : active(false), suppress_emulation(false), startup_sync(false),
-        runtime_state_sync(false), authoritative(false), local_player(0),
+        runtime_state_sync(false), authoritative(false),
+        disable_state_transfer(false), local_player(0),
         runtime_sync_player(0), num_players(0), session_player_count(0),
         pending_auto_movie(0), wait_frames(0), announce_frames(0),
         name_sent(false), flags_sent(false), flags_known(false),
@@ -354,7 +359,7 @@ struct KailleraHackSettings {
 /* --------------------------------------------------------------------------
  * Module-level globals
  * -------------------------------------------------------------------------- */
-S9xKailleraConfig KailleraConfig = {TRUE, TRUE, FALSE, FALSE,
+S9xKailleraConfig KailleraConfig = {TRUE, FALSE, TRUE, FALSE, FALSE,
                                       FALSE, TRUE, FALSE, FALSE};
 static KailleraApi api;
 static KailleraRuntime rt;
@@ -451,6 +456,11 @@ static void post_status(const char *fmt, ...) {
   char *copy = _strdup(buf);
   if (copy)
     PostMessage(GUI.hWnd, WM_KAILLERA_STATUS, 0, (LPARAM)copy);
+}
+
+static void reject_state_transfer(void) {
+  post_status("Kaillera: rejected savestate transfer; ending session.");
+  rt.active = false;
 }
 
 static void show_status(const char *fmt, ...) {
@@ -742,7 +752,7 @@ static std::vector<uint8> gunzip_buffer(const uint8 *data, size_t len) {
 /* Apply received state bytes.  Handles both gzip (.frz file format)
  * and our legacy [4-byte LE raw_size][zlib-data] format.            */
 static void apply_state_from_pv_transfer(const std::vector<uint8> &data) {
-  if (data.empty())
+  if (rt.disable_state_transfer || data.empty())
     return;
 
   if (is_gzip(data)) {
@@ -782,8 +792,12 @@ static void apply_state_from_pv_transfer(const std::vector<uint8> &data) {
 static void do_playvalues_padding(int count) {
   uint8 frame[40];
   for (int i = 0; i < count; i++) {
+    if (!rt.active)
+      return;
     memset(frame, 0, k_payload_size);
     int ret = api.modifyPlayValues(frame, k_payload_size);
+    if (!rt.active)
+      return;
     if (ret < 0) {
       rt.active = false;
       return;
@@ -902,6 +916,8 @@ do_playvalues_transfer(const std::vector<uint8> &sender_data, int numplayers,
   std::vector<std::vector<uint8>> recv_data(numplayers);
 
   for (uint32 chunk = 0; chunk < num_chunks; chunk++) {
+    if (!rt.active)
+      return recv_data;
     memset(frame, 0, k_payload_size);
     uint32 offset = chunk * 4;
     if (offset < local_size) {
@@ -910,6 +926,8 @@ do_playvalues_transfer(const std::vector<uint8> &sender_data, int numplayers,
         frame[1 + b] = (offset + b < local_size) ? sender_data[offset + b] : 0;
     }
     ret = api.modifyPlayValues(frame, k_payload_size);
+    if (!rt.active)
+      return recv_data;
     if (ret < 0) {
       rt.active = false;
       return recv_data;
@@ -944,7 +962,7 @@ do_playvalues_transfer(const std::vector<uint8> &sender_data, int numplayers,
 
 /* Decompress and apply incoming state buffer */
 static void apply_incoming_state(void) {
-  if (rt.incoming_state.size() < 4)
+  if (rt.disable_state_transfer || rt.incoming_state.size() < 4)
     return;
   uint32 raw_size = READ_DWORD(&rt.incoming_state[0]);
   std::vector<uint8> raw(raw_size);
@@ -1073,7 +1091,8 @@ static uint8 decode_playdata_startup_flags(uint32 payload) {
 
 static bool begin_chat_transfer(std::vector<uint8> data, bool startup_sync,
                                 bool is_state) {
-  if (rt.chat_sram_active || data.empty())
+  if ((is_state && rt.disable_state_transfer) || rt.chat_sram_active ||
+      data.empty())
     return false;
 
   if (startup_sync || !is_state) {
@@ -1099,6 +1118,8 @@ static bool begin_chat_transfer(std::vector<uint8> data, bool startup_sync,
 static bool can_receive_chat_transfer(int sender, bool startup_sync,
                                       bool is_state) {
   if (sender < 1 || sender > 8 || sender == rt.local_player)
+    return false;
+  if (is_state && rt.disable_state_transfer)
     return false;
   if (startup_sync)
     return !rt.authoritative && sender == 1;
@@ -1498,6 +1519,14 @@ static bool extract_rom_metadata(const std::string &fullpath,
   size_t usable = (d.size() > (size_t)hdr_sz) ? d.size() - hdr_sz : 0;
   if (usable < 0x8000)
     return false;
+
+  // The bundled database hashes headerless cartridge bytes, like Memory.ROMSHA256.
+  unsigned char hash[32];
+  sha256sum(&d[hdr_sz], (unsigned int)usable, hash);
+  if (const char *name = KailleraGameNameForSHA256(hash)) {
+    game_key = name;
+    return true;
+  }
 
   size_t hbase = 0;
   bool found = false;
@@ -1951,6 +1980,10 @@ static void consume_player_payload(int pidx, const uint8 *payload) {
   }
 
   if ((sync_flags & SF_STATE) && player != rt.local_player && player == 1) {
+    if (rt.disable_state_transfer) {
+      reject_state_transfer();
+      return;
+    }
     rt.runtime_state_sync = true;
     rt.runtime_sync_player = player;
     rt.remote_sync_flags = sync_flags;
@@ -1984,6 +2017,10 @@ static void finalize_startup(void) {
     return;
 
   if (rt.startup_flags & SF_STATE) {
+    if (rt.disable_state_transfer) {
+      reject_state_transfer();
+      return;
+    }
     if (rt.authoritative) {
       if (rt.chat_sram_active && rt.chat_sram_startup_sync &&
           rt.chat_sram_is_state)
@@ -2017,6 +2054,10 @@ static void finalize_startup(void) {
 static void finalize_runtime_sync(void) {
   if (!rt.runtime_state_sync)
     return;
+  if (rt.disable_state_transfer) {
+    reject_state_transfer();
+    return;
+  }
 
   /* Gate: wait one regular modifyPlayValues frame so both sender and
    * receiver are synchronized in sync mode before starting the
@@ -2037,6 +2078,8 @@ static void finalize_runtime_sync(void) {
   auto received = do_playvalues_transfer(is_sender ? rt.pending_pv_state
                                                    : std::vector<uint8>(),
                                          rt.num_players, true, is_sender);
+  if (!rt.active)
+    return;
 
   /* Receiver: decompress and apply the received state */
   if (!is_sender && sender_idx >= 0 && sender_idx < (int)received.size() &&
@@ -2109,6 +2152,11 @@ static void WINAPI chat_callback(char *nick, char *text) {
       uint8 flags = data.size() >= 11 ? data[10] : k_chat_sram_flag_startup;
       bool startup_sync = (flags & k_chat_sram_flag_startup) != 0;
       bool is_state = (flags & k_chat_sram_flag_state) != 0;
+      if (is_state && rt.disable_state_transfer && rt.active && sender == 1 &&
+          sender != rt.local_player) {
+        reject_state_transfer();
+        return;
+      }
       if (can_receive_chat_transfer(sender, startup_sync, is_state)) {
         if (rt.chat_sram_phase == CHAT_SRAM_END && !rt.chat_sram_active &&
             id == rt.chat_sram_id) {
@@ -2290,6 +2338,8 @@ static void run_kaillera_game_loop(void) {
 
     /* Exchange inputs with Kaillera; may drive transfer state machine */
     S9xKailleraProcessInputs(joypads, 8);
+    if (!rt.active)
+      break;
     service_chat_sram_transfer();
     refresh_chat_input_osd();
 
@@ -2436,6 +2486,7 @@ static int WINAPI game_callback(char *game, int player, int numplayers) {
   rt.suppress_emulation = (numplayers > 1);
   rt.startup_sync = (numplayers > 1);
   rt.authoritative = (player == 1);
+  rt.disable_state_transfer = KailleraConfig.DisableStateTransfer;
   rt.local_player = player;
   rt.runtime_sync_player = 0;
   rt.num_players = numplayers;
@@ -2480,11 +2531,12 @@ static int WINAPI game_callback(char *game, int player, int numplayers) {
     startup_data.push_back(rt.authoritative ? 1 : 0);
 
     uint8 hack_buf[34] = {0};
+    /* The reserved byte is exchanged by every player, not just player 1. */
+    hack_buf[3] = KailleraConfig.DisableStateTransfer ? 1 : 0;
     if (rt.authoritative) {
       hack_buf[0] = hacks.block_invalid_vram_access_master ? 1 : 0;
       hack_buf[1] = hacks.block_invalid_vram_access ? 1 : 0;
       hack_buf[2] = hacks.separate_echo_buffer ? 1 : 0;
-      hack_buf[3] = 0; // reserved (formerly allow_all_players_state_load)
       WRITE_DWORD(&hack_buf[4], hacks.superfx_clock_multiplier);
       WRITE_DWORD(&hack_buf[8], (uint32)hacks.interpolation_method);
       WRITE_DWORD(&hack_buf[12], (uint32)hacks.overclock_mode);
@@ -2532,8 +2584,14 @@ static int WINAPI game_callback(char *game, int player, int numplayers) {
     /* Exchange startup data via play-values */
     auto recv_data = do_playvalues_transfer(startup_data, numplayers);
 
-    for (int p = 0; p < numplayers; p++) {
-      if (recv_data[p].size() >= 36) {
+    for (int p = 0; rt.active && p < numplayers; p++) {
+      /* Missing consent data cannot be interpreted as permission to transfer. */
+      if (p >= (int)recv_data.size() || recv_data[p].size() < 37) {
+        rt.disable_state_transfer = true;
+        continue;
+      }
+      {
+        rt.disable_state_transfer |= recv_data[p][5] != 0;
         uint32 offset = 0;
         uint8 flags = recv_data[p][offset++];
         if (p == 0 && rt.startup_sync) {
@@ -2548,7 +2606,7 @@ static int WINAPI game_callback(char *game, int player, int numplayers) {
           hs.block_invalid_vram_access_master = recv_data[p][offset++];
           hs.block_invalid_vram_access = recv_data[p][offset++];
           hs.separate_echo_buffer = recv_data[p][offset++];
-          offset++; // reserved (formerly allow_all_players_state_load)
+          offset++; // per-player savestate transfer veto
           hs.superfx_clock_multiplier = READ_DWORD(&recv_data[p][offset]);
           offset += 4;
           hs.interpolation_method = (int32)READ_DWORD(&recv_data[p][offset]);
@@ -2618,6 +2676,9 @@ static int WINAPI game_callback(char *game, int player, int numplayers) {
     }
 
     fill_missing_names();
+    if (rt.active && rt.disable_state_transfer &&
+        (rt.startup_flags & SF_STATE))
+      reject_state_transfer();
     if (rt.authoritative && rt.startup_flags == SF_CLEARRAM &&
         rt.startup_sync) {
       Memory.ClearSRAM(FALSE);
@@ -2632,18 +2693,20 @@ static int WINAPI game_callback(char *game, int player, int numplayers) {
     rt.suppress_emulation = false;
   }
 
-  S9xReset();
-  rt.pending_auto_movie = 1;
+  if (rt.active) {
+    S9xReset();
+    rt.pending_auto_movie = 1;
 
-  /* Update window title */
-  TCHAR title[256];
-  _stprintf(title, TEXT("%S - Kaillera P%d"), k_app_name, player);
-  SetWindowText(GUI.hWnd, title);
+    /* Update window title */
+    TCHAR title[256];
+    _stprintf(title, TEXT("%S - Kaillera P%d"), k_app_name, player);
+    SetWindowText(GUI.hWnd, title);
 
-  post_status(KAILLERA_GAME_STARTING);
+    post_status(KAILLERA_GAME_STARTING);
 
-  /* Run the game loop (blocks until session ends) */
-  run_kaillera_game_loop();
+    /* Run the game loop (blocks until session ends) */
+    run_kaillera_game_loop();
+  }
 
   /* Must notify Kaillera even if rt.active was cleared inside the loop;
    * otherwise the client stays out of sync and the next session can hang. */
@@ -2763,6 +2826,10 @@ bool S9xKailleraSuppressEmulation(void) {
 bool S9xKailleraCanLoadState(void) {
   if (!rt.active)
     return true;
+  if (rt.disable_state_transfer && rt.session_player_count > 1) {
+    post_status("Kaillera: savestate transfers are disabled for this session.");
+    return false;
+  }
   if (rt.local_player == 1)
     return true;
   post_status("Kaillera: only player 1 can load savestates in this game.");
@@ -2823,10 +2890,13 @@ void S9xKailleraProcessInputs(uint32 *joypads_io, int count) {
     if (i < count)
       joypads_io[i] = (READ_DWORD(pl + 0) & ~k_payload_sync_mask) | 0x80000000u;
     consume_player_payload(i, pl);
+    if (!rt.active)
+      return;
   }
 
   finalize_startup();
-  finalize_runtime_sync();
+  if (rt.active)
+    finalize_runtime_sync();
 }
 
 /* --------------------------------------------------------------------------
@@ -2840,7 +2910,7 @@ void S9xKailleraPrepareStateLoad(void) {
 
 void S9xKailleraNotifyStateLoaded(const char *filename) {
   if (!rt.active || rt.local_player < 1 || rt.local_player > 8 ||
-      !rt.authoritative)
+      !rt.authoritative || rt.disable_state_transfer)
     return;
 
   /* Try reading the .frz file directly from disk.
@@ -3046,6 +3116,9 @@ INT_PTR CALLBACK DlgKailleraOptions(HWND hDlg, UINT msg, WPARAM wParam,
         hDlg, IDC_KAILLERA_TRANSFER_SRAM, BM_SETCHECK,
         KailleraConfig.TransferSRAM ? BST_CHECKED : BST_UNCHECKED, 0);
     SendDlgItemMessage(
+        hDlg, IDC_KAILLERA_DISABLE_STATE_TRANSFER, BM_SETCHECK,
+        KailleraConfig.DisableStateTransfer ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendDlgItemMessage(
         hDlg, IDC_KAILLERA_CHAT_OSD, BM_SETCHECK,
         KailleraConfig.ShowChatInOSD ? BST_CHECKED : BST_UNCHECKED, 0);
     SendDlgItemMessage(
@@ -3075,6 +3148,9 @@ INT_PTR CALLBACK DlgKailleraOptions(HWND hDlg, UINT msg, WPARAM wParam,
     case IDOK:
       KailleraConfig.TransferSRAM =
           IsDlgButtonChecked(hDlg, IDC_KAILLERA_TRANSFER_SRAM) == BST_CHECKED;
+      KailleraConfig.DisableStateTransfer =
+          IsDlgButtonChecked(hDlg, IDC_KAILLERA_DISABLE_STATE_TRANSFER) ==
+          BST_CHECKED;
       KailleraConfig.ShowChatInOSD =
           IsDlgButtonChecked(hDlg, IDC_KAILLERA_CHAT_OSD) == BST_CHECKED;
       Settings.ChatRecordEnabled =

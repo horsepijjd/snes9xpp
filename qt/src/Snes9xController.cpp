@@ -16,6 +16,12 @@ namespace fs = std::filesystem;
 #include "display.h"
 #include "conffile.h"
 #include "statemanager.h"
+#ifdef NATIVE_KAILLERA
+#include "kaillera/native.h"
+#endif
+#ifdef NETPLAY_SUPPORT
+#include "netplay.h"
+#endif
 
 Snes9xController *g_snes9xcontroller = nullptr;
 StateManager g_state_manager;
@@ -103,6 +109,7 @@ void Snes9xController::init()
 
 void Snes9xController::deinit()
 {
+    S9xMovieShutdown();
     if (active)
         S9xAutoSaveSRAM();
     S9xGraphicsDeinit();
@@ -131,7 +138,9 @@ void Snes9xController::updateSettings(const EmuConfig * const config)
 
     Settings.DisplayTime = config->show_time;
 
-    if (config->display_messages == EmuConfig::eInscreen)
+    if (config->display_messages == EmuConfig::eInscreen ||
+        (config->display_messages == EmuConfig::eOnscreen &&
+         (config->use_zsnes_font || config->force_text_color || config->display_driver == "qt")))
         Settings.AutoDisplayMessages = true;
     else
         Settings.AutoDisplayMessages = false;
@@ -149,7 +158,13 @@ void Snes9xController::updateSettings(const EmuConfig * const config)
         S9xUpdateDynamicRate();
     }
 
-    Settings.BlockInvalidVRAMAccess = !config->allow_invalid_vram_access;
+    const bool in_netplay = Settings.NetPlay
+#ifdef NATIVE_KAILLERA
+                             || S9xKailleraIsActive()
+#endif
+        ;
+    if (!in_netplay)
+        Settings.BlockInvalidVRAMAccess = !config->allow_invalid_vram_access;
 
     Settings.SoundSync = config->speed_sync_method == EmuConfig::eSoundSync;
 
@@ -159,8 +174,6 @@ void Snes9xController::updateSettings(const EmuConfig * const config)
 
     Settings.DynamicRateLimit = config->dynamic_rate_limit * 1000;
 
-    Settings.SuperFXClockMultiplier  = config->superfx_clock_multiplier;
-
     if (rewind_buffer_size != config->rewind_buffer_size && active)
     {
         g_state_manager.init(config->rewind_buffer_size * 1048576);
@@ -168,17 +181,31 @@ void Snes9xController::updateSettings(const EmuConfig * const config)
     rewind_buffer_size = config->rewind_buffer_size;
     rewind_frame_interval = config->rewind_frame_interval;
 
-    if (config->remove_sprite_limit)
-        Settings.MaxSpriteTilesPerLine = 128;
-    else
-        Settings.MaxSpriteTilesPerLine = 34;
-
-    const int overclock_cycles[4][2] = { { 6, 8 }, { 6, 6 }, { 3, 4 }, { 1, 1 } };
-    Settings.OneClockCycle = overclock_cycles[config->overclock][0];
-    Settings.OneSlowClockCycle = overclock_cycles[config->overclock][1];
-    Settings.TwoClockCycles = overclock_cycles[config->overclock][0] * 2;
+    if (!in_netplay)
+    {
+        Settings.SuperFXClockMultiplier = config->superfx_clock_multiplier;
+        Settings.MaxSpriteTilesPerLine = config->remove_sprite_limit ? 128 : 34;
+        const int overclock_cycles[4][2] = {{6, 8}, {6, 6}, {3, 4}, {1, 1}};
+        Settings.OneClockCycle = overclock_cycles[config->overclock][0];
+        Settings.OneSlowClockCycle = overclock_cycles[config->overclock][1];
+        Settings.TwoClockCycles = Settings.OneClockCycle * 2;
+    }
 
     Settings.ShowOverscan = config->show_overscan;
+    Settings.UseZSNESFont = config->use_zsnes_font;
+    Settings.ChatRecordEnabled = config->record_movie_chat;
+    Settings.ChatPlaybackEnabled = config->play_movie_chat;
+    Settings.AutoRecordMovieOnLoad = config->auto_record_movie;
+    Settings.AutoRecordNetplayMovie = config->auto_record_netplay_movie;
+    Settings.AutoStopMovieOnNetplayEnd = config->auto_stop_netplay_movie;
+    Settings.HideNetplayChat = config->hide_netplay_chat;
+    Settings.KailleraTransferSRAM = config->kaillera_transfer_sram;
+    Settings.KailleraDisableStateTransfer = config->kaillera_disable_state_transfer;
+    Settings.UseOldCheatsFormat = config->use_old_cheats_format;
+    Settings.ForceTextColor = config->force_text_color;
+    Settings.ForcedTextColorRGB = config->forced_text_color;
+    Settings.OutlineColorRGB = config->outline_color;
+    Settings.AllowNetplaySRAMSave = config->allow_client_sram_save;
 
     high_resolution_effect = config->high_resolution_effect;
 
@@ -205,12 +232,22 @@ bool Snes9xController::openFile(std::string filename)
 {
     if (active)
         S9xAutoSaveSRAM();
+#ifdef NATIVE_KAILLERA
+    S9xKailleraDisconnect();
+#endif
+#ifdef NETPLAY_SUPPORT
+    if (NetPlay.Connected)
+        S9xNPDisconnect();
+#endif
     active = false;
     auto result = Memory.LoadROM(filename.c_str());
+    Settings.StopEmulation = !result;
     if (result)
     {
         active = true;
         Memory.LoadSRAM(S9xGetFilename(".srm", SRAM_DIR).c_str());
+        if (Settings.AutoRecordMovieOnLoad)
+            S9xMovieAutoRecord(0xff, MOVIE_OPT_FROM_RESET, nullptr);
     }
     return active;
 }
@@ -220,7 +257,21 @@ void Snes9xController::mainLoop()
     if (!active)
         return;
 
-    if (rewind_buffer_size > 0)
+#ifdef NETPLAY_SUPPORT
+    if (Settings.NetPlay)
+    {
+        S9xNPFrame frame;
+        if (frame.ready)
+            S9xMainLoop();
+        return;
+    }
+#endif
+
+    if (rewind_buffer_size > 0
+#ifdef NATIVE_KAILLERA
+        && !S9xKailleraIsActive()
+#endif
+        )
     {
         if (rewinding)
         {
@@ -779,11 +830,19 @@ bool Snes9xController::isAbnormalSpeed()
 
 void Snes9xController::reset()
 {
+#ifdef NATIVE_KAILLERA
+    if (S9xKailleraIsActive())
+        return;
+#endif
     S9xReset();
 }
 
 void Snes9xController::softReset()
 {
+#ifdef NATIVE_KAILLERA
+    if (S9xKailleraIsActive())
+        return;
+#endif
     S9xSoftReset();
 }
 

@@ -24,6 +24,7 @@
 
 #include "render.h"
 #include "AVIOutput.h"
+#include "../common/avi_audio.h"
 #include "wlanguage.h"
 
 #include <shlwapi.h>
@@ -1186,7 +1187,7 @@ void DoAVIOpen(const TCHAR* filename)
 	// create new writer
 	AVICreate(&GUI.AVIOut);
 
-	int framerate = Memory.ROMFramesPerSecond;
+	const int framerate = Memory.ROMFramesPerSecond;
 	int frameskip = Settings.SkipFrames;
 	if(frameskip == AUTO_FRAMERATE)
 		frameskip = 1;
@@ -1236,14 +1237,15 @@ void DoAVIOpen(const TCHAR* filename)
 		AVISetSoundFormat(&wfx, GUI.AVIOut);
 	}
 
-	if(!AVIBegin(filename, GUI.AVIOut))
+	const auto result = AVIBegin(filename, GUI.AVIOut, GUI.hWnd);
+	if(result != AVI_BEGIN_STARTED)
 	{
-		DoAVIClose(2);
+		DoAVIClose(result == AVI_BEGIN_CANCELLED ? 0 : 2);
 		GUI.AVIOut = NULL;
 		return;
 	}
 
-	avi_sound_samples_per_update = (double) (wfx.nSamplesPerSec * frameskip) / framerate;
+	avi_sound_samples_per_update = (double) wfx.nSamplesPerSec * frameskip / framerate;
 	avi_sound_bytes_per_sample = wfx.nBlockAlign;
 	avi_sound_samples_error = 0;
 
@@ -1331,8 +1333,20 @@ void DoAVIVideoFrame()
 		int samples = (int) avi_sound_samples_error;
 		avi_sound_samples_error -= samples;
 
-		S9xMixSamples(avi_sound_buffer, samples*stereo_multiplier);
-
-		AVIAddSoundSamples(avi_sound_buffer, samples, GUI.AVIOut);
+        const int available = S9xGetSampleCount() & ~1;
+        if (available == samples * stereo_multiplier)
+            S9xMixSamples(avi_sound_buffer, available);
+        else
+        {
+            std::vector<int16> input(available);
+            if (available && !S9xMixSamples(reinterpret_cast<uint8 *>(input.data()), available))
+                input.clear();
+            AviRetimeStereo(input.data(), input.size() / stereo_multiplier,
+                            reinterpret_cast<int16 *>(avi_sound_buffer), samples);
+        }
+        AVIAddSoundSamples(avi_sound_buffer, samples, GUI.AVIOut);
 	}
+
+    if (!AVIGetVideoFormat(GUI.AVIOut, nullptr))
+        DoAVIClose(2);
 }

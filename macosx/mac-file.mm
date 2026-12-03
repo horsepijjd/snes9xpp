@@ -343,7 +343,7 @@ const char * S9xGetFreezeFilename (int which)
 	return (S9xGetFilename(frzExt, SNAPSHOT_DIR));
 }
 
-std::string S9xGetFilenameInc (std::string, enum s9x_getdirtype type)
+std::string S9xGetFilenameInc (std::string extension, enum s9x_getdirtype type)
 {
 	switch (type)
 	{
@@ -352,6 +352,14 @@ std::string S9xGetFilenameInc (std::string, enum s9x_getdirtype type)
 
 		case SCREENSHOT_DIR:
 			return (S9xGetPNGFilename());
+
+        case SNAPSHOT_DIR:
+            for (unsigned int i = 0; ; i++)
+            {
+                auto filename = S9xGetFilename("." + std::to_string(i) + extension, SNAPSHOT_DIR);
+                if (access(filename.c_str(), F_OK) != 0)
+                    return filename;
+            }
 
 		default:
 			return "";

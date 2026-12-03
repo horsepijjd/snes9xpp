@@ -16,6 +16,9 @@
 #include "controls.h"
 #include "snapshot.h"
 #include "movie.h"
+#ifdef MOVIE_AVI_SUPPORT
+#include "common/movie_avi.h"
+#endif
 #include "chat.h"
 #include "language.h"
 #include "display.h"
@@ -487,6 +490,10 @@ static void write_movie_extrarominfo (FILE *fd, SMovie *movie)
 
 static void change_state (MovieState new_state)
 {
+#ifdef MOVIE_AVI_SUPPORT
+    if (new_state != MOVIE_STATE_PLAY)
+        S9xMovieAVIFinish();
+#endif
 	if (new_state == Movie.State)
 		return;
 
@@ -714,6 +721,18 @@ int S9xMovieOpen (const char *filename, bool8 read_only)
 
 	return (SUCCESS);
 }
+
+#ifndef __LIBRETRO__
+bool S9xMovieAutoRecord(uint8 controllers, uint8 options, const wchar_t *metadata)
+{
+    if (!controllers || Settings.StopEmulation || !Memory.CalculatedSize || S9xMovieActive())
+        return false;
+
+    const auto filename = S9xGetFilenameInc(".smv", SNAPSHOT_DIR);
+    return S9xMovieCreate(filename.c_str(), controllers, options,
+                          metadata, metadata ? wcslen(metadata) : 0) == SUCCESS;
+}
+#endif
 
 int S9xMovieCreate (const char *filename, uint8 controllers_mask, uint8 opts, const wchar_t *metadata, int metadata_length)
 {
@@ -991,7 +1010,7 @@ void S9xMovieStop (bool8 suppress_message)
 	{
 		change_state(MOVIE_STATE_NONE);
 		S9xChatClose();
-#ifdef __WIN32__
+#if defined(__WIN32__) && !defined(SNES9X_QT) && !defined(__LIBRETRO__)
 		S9xChatInputClose();
 #endif
 

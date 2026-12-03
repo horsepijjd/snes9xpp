@@ -15,6 +15,7 @@ bool8 S9xChatOpenForPlayback(const char *movie_filename);
 void S9xChatClose(void);
 bool8 S9xChatWrite(uint8 player_num, const char *player_name, const char *message);
 bool8 S9xChatRead(void);
+void S9xChatDisplay(const char *name, const char *message);
 void S9xChatUpdate(void);
 bool8 S9xChatGetFilename(const char *movie_filename, char *chat_filename, size_t chat_filename_size);
 

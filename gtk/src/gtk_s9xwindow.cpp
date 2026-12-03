@@ -41,6 +41,35 @@
 #include "cpuexec.h"
 #include "snapshot.h"
 #include "netplay.h"
+#include "chat.h"
+#include "common/movie_avi.h"
+#include "kaillera/native.h"
+#include "kaillera/directory.h"
+
+#include "gtk_kaillera.h"
+
+static void send_netplay_chat(Gtk::Window &parent)
+{
+    if (!S9xKailleraConnected() && !NetPlay.ChatActive)
+        return;
+
+    Gtk::Dialog dialog(_("Netplay Chat"), parent, true);
+    dialog.add_button(_("Cancel"), Gtk::RESPONSE_CANCEL);
+    dialog.add_button(_("Send"), Gtk::RESPONSE_OK);
+    dialog.set_default_response(Gtk::RESPONSE_OK);
+    Gtk::Entry text;
+    text.set_max_length(CHAT_INPUT_MAX_LEN);
+    text.set_activates_default(true);
+    dialog.get_content_area()->pack_start(text);
+    dialog.show_all();
+    if (dialog.run() != Gtk::RESPONSE_OK)
+        return;
+
+    if (S9xKailleraConnected())
+        S9xKailleraSendChat(text.get_text().raw());
+    else
+        S9xNPSendChat(text.get_text().c_str());
+}
 
 static Glib::RefPtr<Gtk::FileFilter> get_save_states_file_filter()
 {
@@ -168,11 +197,13 @@ void Snes9xWindow::connect_signals()
     });
 
     get_object<Gtk::MenuItem>("reset_item")->signal_activate().connect([&] {
-        S9xSoftReset();
+        if (!S9xKailleraIsActive())
+            S9xSoftReset();
     });
 
     get_object<Gtk::MenuItem>("hard_reset_item")->signal_activate().connect([&] {
-        S9xReset();
+        if (!S9xKailleraIsActive())
+            S9xReset();
     });
 
     get_object<Gtk::MenuItem>("shader_parameters_item")->signal_activate().connect([&] {
@@ -241,12 +272,108 @@ void Snes9xWindow::connect_signals()
     });
 
     get_object<Gtk::MenuItem>("preferences_item")->signal_activate().connect([&] {
-        snes9x_preferences_open(this);
+        if (!S9xKailleraIsActive())
+            snes9x_preferences_open(this);
     });
 
     get_object<Gtk::MenuItem>("open_netplay_item")->signal_activate().connect([&] {
         S9xNetplayDialogOpen();
     });
+
+    auto file_menu = get_object<Gtk::Menu>("file_menu_item_menu");
+    auto *kaillera = Gtk::manage(new Gtk::MenuItem(_("Kaillera Client…")));
+    kaillera->signal_activate().connect([this] { open_kaillera(*window.get()); });
+    kaillera->show();
+    file_menu->insert(*kaillera, 5);
+
+    auto *chat = Gtk::manage(new Gtk::MenuItem(_("Send Netplay Chat…")));
+    chat->signal_activate().connect([this] { send_netplay_chat(*window.get()); });
+    if (!accel_group)
+    {
+        accel_group = Gtk::AccelGroup::create();
+        window->add_accel_group(accel_group);
+    }
+    chat->add_accelerator("activate", accel_group, GDK_KEY_t,
+                          Gdk::CONTROL_MASK, Gtk::ACCEL_VISIBLE);
+    chat->show();
+    file_menu->insert(*chat, 6);
+
+    auto *export_movie = Gtk::manage(new Gtk::MenuItem(_("Export SMV to AVI…")));
+    export_movie->signal_activate().connect([this] {
+        if (Settings.StopEmulation)
+            return;
+        auto movie = open_movie_dialog(true);
+        if (movie.empty())
+            return;
+        Gtk::FileChooserDialog dialog(*window.get(), _("Export SMV to AVI"), Gtk::FILE_CHOOSER_ACTION_SAVE);
+        dialog.set_do_overwrite_confirmation(true);
+        dialog.set_current_name(S9xBasenameNoExt(movie) + ".avi");
+        dialog.add_button(_("Cancel"), Gtk::RESPONSE_CANCEL);
+        dialog.add_button(_("Export"), Gtk::RESPONSE_OK);
+        Gtk::Box options(Gtk::ORIENTATION_VERTICAL, 4);
+        Gtk::CheckButton compress_video(_("Compress video (PNG)"));
+        Gtk::CheckButton compress_audio(_("Compress audio (IMA ADPCM)"));
+        compress_video.set_active(true);
+        compress_audio.set_active(true);
+        options.pack_start(compress_video, Gtk::PACK_SHRINK);
+        options.pack_start(compress_audio, Gtk::PACK_SHRINK);
+        dialog.set_extra_widget(options);
+        options.show_all();
+        if (dialog.run() == Gtk::RESPONSE_OK &&
+            !S9xMovieExportAVI(movie.c_str(), dialog.get_filename().c_str(),
+                               {compress_video.get_active(), compress_audio.get_active()}))
+        {
+            Gtk::MessageDialog error(*window.get(), _("Unable to start AVI export."), false, Gtk::MESSAGE_ERROR);
+            error.run();
+        }
+    });
+    export_movie->show();
+    file_menu->insert(*export_movie, 8);
+
+    auto *save_rom = Gtk::manage(new Gtk::MenuItem(_("Save Current ROM…")));
+    save_rom->signal_activate().connect([this] {
+        if (Settings.StopEmulation)
+            return;
+        Gtk::FileChooserDialog dialog(*window.get(), _("Save Current ROM"), Gtk::FILE_CHOOSER_ACTION_SAVE);
+        dialog.set_do_overwrite_confirmation(true);
+        dialog.set_current_name(S9xBasenameNoExt(Memory.ROMFilename) + ".sfc");
+        dialog.add_button(_("Cancel"), Gtk::RESPONSE_CANCEL);
+        dialog.add_button(_("Save"), Gtk::RESPONSE_OK);
+        if (dialog.run() == Gtk::RESPONSE_OK && !Memory.SaveROM(dialog.get_filename().c_str()))
+        {
+            Gtk::MessageDialog error(*window.get(), _("Unable to save the ROM."), false, Gtk::MESSAGE_ERROR);
+            error.run();
+        }
+    });
+    save_rom->show();
+    file_menu->insert(*save_rom, 7);
+
+    auto *netplay_options = Gtk::manage(new Gtk::MenuItem(_("Netplay Options")));
+    auto *options = Gtk::manage(new Gtk::Menu);
+    netplay_options->set_submenu(*options);
+    const std::pair<const char *, bool8 *> toggles[] = {
+        {_("Hide Chat"), &Settings.HideNetplayChat},
+        {_("Save Cheats in the Legacy Format"), &Settings.UseOldCheatsFormat},
+        {_("Record Chat Subtitles"), &Settings.ChatRecordEnabled},
+        {_("Play Chat Subtitles"), &Settings.ChatPlaybackEnabled},
+        {_("Record Automatically on ROM Load"), &Settings.AutoRecordMovieOnLoad},
+        {_("Record Netplay Movies"), &Settings.AutoRecordNetplayMovie},
+        {_("Stop Recording on Disconnect"), &Settings.AutoStopMovieOnNetplayEnd},
+        {_("Allow Client SRAM Saves"), &Settings.AllowNetplaySRAMSave},
+        {_("Transfer Kaillera SRAM"), &Settings.KailleraTransferSRAM},
+        {_("Disable Kaillera Savestate Transfers"), &Settings.KailleraDisableStateTransfer}
+    };
+    for (const auto &entry : toggles)
+    {
+        auto *option = Gtk::manage(new Gtk::CheckMenuItem(entry.first));
+        auto *setting = entry.second;
+        option->set_active(*setting);
+        option->signal_toggled().connect([option, setting] { *setting = option->get_active(); });
+        options->append(*option);
+    }
+    file_menu->insert(*netplay_options, 7);
+    netplay_options->show_all();
+    options->show_all();
 
     get_object<Gtk::MenuItem>("rom_info_item")->signal_activate().connect([&] {
         show_rom_info();
@@ -354,6 +481,8 @@ bool Snes9xWindow::motion_notify(GdkEventMotion *event)
 
 void Snes9xWindow::port_activate(const char *name)
 {
+    if (S9xKailleraIsActive() || (Settings.NetPlay && NetPlay.Player != 1))
+        return;
     auto item = get_object<Gtk::CheckMenuItem>(name);
     if (!item->get_active())
         return;
@@ -394,6 +523,9 @@ void Snes9xWindow::port_activate(const char *name)
     {
         S9xSetController(1, CTL_NONE, 0, 0, 0, 0);
     }
+
+    if (Settings.NetPlay && NetPlay.Connected)
+        S9xNPSendControllerType(0, S9xNPGetControllerType());
 }
 
 bool Snes9xWindow::event_key(GdkEventKey *event)

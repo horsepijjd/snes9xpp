@@ -595,6 +595,16 @@ endif
 
 include Makefile.common
 
+# Desktop libretro builds use the same native Kaillera client and HTTPS directory.
+HAVE_KAILLERA ?= $(if $(filter unix osx,$(platform)),1,0)
+ifeq ($(HAVE_KAILLERA),1)
+  CXXFLAGS += -DNATIVE_KAILLERA -DZLIB
+  SOURCES_CXX += $(CORE_DIR)/kaillera/native.cpp $(CORE_DIR)/kaillera/directory.cpp $(CORE_DIR)/kaillera/krec.cpp \
+                 $(CORE_DIR)/n02/common/k_socket.cpp $(CORE_DIR)/n02/kcore/kaillera_core.cpp \
+                 $(CORE_DIR)/n02/core/p2p_core.cpp $(CORE_DIR)/n02/core/p2p_instruction.cpp
+  LIBS += -lcurl -lz -pthread
+endif
+
 OBJECTS := $(SOURCES_CXX:.cpp=.o) $(SOURCES_C:.c=.o)
 
 ifeq ($(platform), sncps3)

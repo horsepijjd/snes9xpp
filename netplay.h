@@ -32,6 +32,8 @@
 #define NP_MAX_CHAT_MESSAGE_LEN 240
 
 #define NP_MAX_CLIENTS 8
+#define NP_MAX_WIRE_JOYPADS 4
+#define NP_MAX_FREEZE_FILE (32u * 1024 * 1024)
 
 #define NP_SERV_MAGIC 'S'
 #define NP_CLNT_MAGIC 'C'
@@ -184,6 +186,20 @@ bool8 S9xNPWaitForHeartBeatDelay (uint32 time_msec = 0);
 bool8 S9xNPCheckForHeartBeat (uint32 time_msec = 0);
 uint32 S9xNPGetJoypad (int which1);
 bool8 S9xNPSendJoypadUpdate (uint32 joypad);
+#ifndef __WIN32__
+uint8 S9xNPGetControllerType();
+class S9xNPFrame
+{
+public:
+    S9xNPFrame();
+    ~S9xNPFrame();
+    bool ready = true;
+
+private:
+    bool restore = false;
+    uint16 local[NP_MAX_CLIENTS];
+};
+#endif
 void S9xNPDisconnect ();
 bool8 S9xNPInitialise ();
 bool8 S9xNPSendData (int fd, const uint8 *data, int len);

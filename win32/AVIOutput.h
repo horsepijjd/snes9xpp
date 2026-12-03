@@ -20,14 +20,12 @@ extern "C" {
 void AVICreate(struct AVIFile** avi_out);
 
 // set up avi output options
-void AVISetFramerate(const int fps, const int frameskip, struct AVIFile* avi_out);
+void AVISetFramerate(int rate, int scale, struct AVIFile* avi_out);
 void AVISetVideoFormat(const BITMAPINFOHEADER* bitmap_format, struct AVIFile* avi_out);
 void AVISetSoundFormat(const WAVEFORMATEX* wave_format, struct AVIFile* avi_out);
 
-// after setting up output options, start writing with this
-// returns 1 if successful, 0 otherwise
-// check the return value!
-int AVIBegin(const TCHAR* filename, struct AVIFile* avi_out);
+enum AviBeginResult { AVI_BEGIN_FAILED, AVI_BEGIN_CANCELLED, AVI_BEGIN_STARTED };
+enum AviBeginResult AVIBegin(const TCHAR* filename, struct AVIFile* avi_out, HWND parent);
 
 // get the format in use from an already existing avi output object
 // returns 1 if successful, 0 otherwise

@@ -52,7 +52,8 @@
  * Configuration persisted in snes9x.conf
  * ------------------------------------------------------------------------- */
 struct S9xKailleraConfig {
-  bool8 TransferSRAM;       /* Player 1: send SRAM to peers at startup     */
+  bool8 TransferSRAM; /* Player 1: send SRAM to peers at startup */
+  bool8 DisableStateTransfer; /* Any player can veto savestate transfers */
   bool8 ShowChatInOSD;      /* Display incoming chat messages in OSD        */
   bool8 AutoRecordMovie;    /* Automatically record SMV during Kaillera games*/
   bool8 AutoStopMovieOnEnd; /* Stop SMV recording when the Kaillera session ends
@@ -101,8 +102,7 @@ bool S9xKailleraIsClientOpen(void);
  * S9xMainLoop() but still pump Windows messages.                            */
 bool S9xKailleraSuppressEmulation(void);
 
-/* False when a non-player-1 client attempts to load a savestate during an
- * active Kaillera session without host permission.                          */
+/* False when loading a savestate would desynchronize an active session.     */
 bool S9xKailleraCanLoadState(void);
 
 /* True if a full SRAM payload was received symmetrically gracefully natively

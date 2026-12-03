@@ -2868,6 +2868,37 @@
                               </packing>
                             </child>
                             <child>
+                              <object class="GtkCheckButton" id="zsnes_font">
+                                <property name="label" translatable="yes">Use ZSNES text</property>
+                                <property name="visible">True</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="visible">True</property>
+                                <property name="spacing">8</property>
+                                <child>
+                                  <object class="GtkCheckButton" id="force_text_color">
+                                    <property name="label" translatable="yes">Override text color</property>
+                                    <property name="visible">True</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkColorButton" id="text_color">
+                                    <property name="title" translatable="yes">Text color</property>
+                                    <property name="visible">True</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkColorButton" id="outline_color">
+                                    <property name="title" translatable="yes">Outline color</property>
+                                    <property name="tooltip-text" translatable="yes">Outline color</property>
+                                    <property name="visible">True</property>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
                               <object class="GtkCheckButton" id="overscan">
                                 <property name="label" translatable="yes">Use overscanned height</property>
                                 <property name="visible">True</property>

@@ -16,6 +16,9 @@
 #include "memmap.h"
 #include "apu/apu.h"
 #include "snapshot.h"
+#ifdef NATIVE_KAILLERA
+#include "kaillera/native.h"
+#endif
 #include "controls.h"
 #include "crosshairs.h"
 #include "movie.h"
@@ -2151,10 +2154,18 @@ void S9xApplyCommand (s9xcommand_t cmd, int16 data1, int16 data2)
 						break;
 
 					case Reset:
+#ifdef NATIVE_KAILLERA
+                        if (S9xKailleraIsActive())
+                            break;
+#endif
 						S9xReset();
 						break;
 
 					case SoftReset:
+#ifdef NATIVE_KAILLERA
+                        if (S9xKailleraIsActive())
+                            break;
+#endif
 						S9xMovieUpdateOnReset();
 						if (S9xMoviePlaying())
 							S9xMovieStop(TRUE);

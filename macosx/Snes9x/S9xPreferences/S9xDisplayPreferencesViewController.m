@@ -27,6 +27,7 @@
 
 @property (nonatomic, weak) IBOutlet NSPopUpButton *videoModePopup;
 @property (nonatomic, weak) IBOutlet NSButton *showFPSCheckbox;
+@property (nonatomic, weak) IBOutlet NSButton *zsnesTextCheckbox;
 @property (nonatomic, weak) IBOutlet NSTextField *macFrameSkipTextField;
 @property (nonatomic, weak) IBOutlet NSStepper *macFrameSkipStepper;
 @property (nonatomic, weak) IBOutlet NSButton *macFrameSkipAutomaticButton;
@@ -66,6 +67,7 @@
 		[self.macFrameSkipAutomaticButton setIntValue: 0];
 	}
 
+	self.zsnesTextCheckbox.state = [NSUserDefaults.standardUserDefaults boolForKey:@"UseZSNESText"];
 	self.showFPSCheckbox.state = [NSUserDefaults.standardUserDefaults boolForKey:kShowFPSPref];
 }
 
@@ -85,6 +87,13 @@
 {
 	AppDelegate *appDelegate = (AppDelegate *)NSApp.delegate;
 	[appDelegate setMacFrameSkip:value];
+}
+
+- (IBAction)onCheckZSNESText:(NSButton *)sender
+{
+    [NSUserDefaults.standardUserDefaults setBool:sender.state == NSOnState forKey:@"UseZSNESText"];
+    AppDelegate *appDelegate = (AppDelegate *)NSApp.delegate;
+    [appDelegate.s9xEngine setUseZSNESText:sender.state == NSOnState];
 }
 
 - (IBAction)onCheckShowFPS:(NSButton *)sender

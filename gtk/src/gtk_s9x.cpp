@@ -10,6 +10,7 @@
 #include "gtk_compat.h"
 #include "gtk_config.h"
 #include "gtk_s9x.h"
+#include "kaillera/native.h"
 #include "gtk_control.h"
 #include "gtk_sound.h"
 #include "gtk_display.h"
@@ -169,6 +170,7 @@ int S9xOpenROM(const char *rom_filename)
     }
 
     S9xNetplayDisconnect();
+    S9xKailleraDisconnect();
 
     flags = CPU.Flags;
 
@@ -210,6 +212,8 @@ int S9xOpenROM(const char *rom_filename)
     }
 
     S9xROMLoaded();
+    if (Settings.AutoRecordMovieOnLoad)
+        S9xMovieAutoRecord(0xff, MOVIE_OPT_FROM_RESET, nullptr);
 
     return 0;
 }
@@ -248,12 +252,14 @@ static bool S9xPauseFunc()
 
     S9xProcessEvents(true);
 
+    S9xKailleraPoll();
+
     if (!S9xNetplayPush())
     {
         S9xNetplayPop();
     }
 
-    if (!Settings.Paused) /* Coming out of pause */
+    if (!Settings.Paused || S9xKailleraIsActive()) /* Coming out of pause */
     {
         /* Clear joystick queues */
         gui_config->joysticks.flush_events();
@@ -294,7 +300,7 @@ static bool S9xPauseFunc()
 
 static bool S9xIdleFunc()
 {
-    if (Settings.Paused && gui_config->rom_loaded)
+    if (Settings.Paused && gui_config->rom_loaded && !S9xKailleraIsActive())
     {
         S9xSoundStop();
 
@@ -324,7 +330,7 @@ static bool S9xIdleFunc()
 
     if (!S9xNetplayPush())
     {
-        if (Settings.Rewinding)
+        if (Settings.Rewinding && !S9xKailleraIsActive())
         {
             uint16 joypads[8];
             for (int i = 0; i < 8; i++)
@@ -567,6 +573,9 @@ static void S9xCheckPointerTimer()
 /* Final exit point, issues exit (0) */
 void S9xExit()
 {
+    S9xKailleraDisconnect();
+    S9xNetplayDisconnect();
+    S9xMovieShutdown();
     gui_config->save_config_file();
 
     top_level->leave_fullscreen_mode();

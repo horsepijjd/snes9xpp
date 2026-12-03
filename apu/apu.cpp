@@ -7,6 +7,9 @@
 #include <cmath>
 #include <vector>
 #include "../snes9x.h"
+#ifdef MOVIE_AVI_SUPPORT
+#include "../common/movie_avi.h"
+#endif
 #include "apu.h"
 #include "../msu1.h"
 #include "../snapshot.h"
@@ -118,6 +121,14 @@ int S9xGetSampleCount(void)
 
 void S9xLandSamples(void)
 {
+#ifdef MOVIE_AVI_SUPPORT
+    if (S9xMovieAVIActive())
+    {
+        S9xMovieAVISamples();
+        spc::sound_in_sync = true;
+        return;
+    }
+#endif
     if (spc::callback != NULL)
         spc::callback(spc::callback_data);
 

@@ -6,6 +6,9 @@
 
 #include <assert.h>
 #include "snes9x.h"
+#ifdef NATIVE_KAILLERA
+#include "kaillera/native.h"
+#endif
 #include "ppu.h"
 #include "memmap.h"
 #include "dma.h"
@@ -1134,6 +1137,10 @@ void S9xMessageFromResult(int result, const char* base)
 
 bool8 S9xUnfreezeGame (const char *filename)
 {
+#ifdef NATIVE_KAILLERA
+    if (!S9xKailleraCanLoadState())
+        return FALSE;
+#endif
 	STREAM	stream = NULL;
 
 	auto base = S9xBasename(filename);
@@ -1144,6 +1151,9 @@ bool8 S9xUnfreezeGame (const char *filename)
 	{
 		int	result;
 
+#ifdef NATIVE_KAILLERA
+        S9xKailleraPrepareStateLoad();
+#endif
 		result = S9xUnfreezeFromStream(stream);
 		S9xCloseSnapshotFile(stream);
 
@@ -1152,6 +1162,10 @@ bool8 S9xUnfreezeGame (const char *filename)
             S9xMessageFromResult(result, base.c_str());
 			return (FALSE);
 		}
+
+#ifdef NATIVE_KAILLERA
+        S9xKailleraStateLoaded();
+#endif
 
 		if (S9xMovieActive())
 		{

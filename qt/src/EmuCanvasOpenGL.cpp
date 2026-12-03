@@ -400,7 +400,7 @@ void EmuCanvasOpenGL::recreateUIAssets()
         S9xImGuiDeinit();
     }
 
-    if (config->display_messages != EmuConfig::eOnscreen)
+    if (config->display_messages != EmuConfig::eOnscreen || config->use_zsnes_font || config->force_text_color)
         return;
 
     auto defaults = S9xImGuiGetDefaults();

@@ -9,7 +9,15 @@ OS         = `uname -s -r -m|sed \"s/ /-/g\"|tr \"[A-Z]\" \"[a-z]\"|tr \"/()\" \
 BUILDDIR   = .
 
 OBJECTS    = ../apu/apu.o ../apu/bapu/dsp/sdsp.o ../apu/bapu/smp/smp.o ../apu/bapu/smp/smp_state.o ../bsx.o ../c4.o ../c4emu.o ../cheats.o ../cheats2.o ../chat.o ../clip.o ../conffile.o ../controls.o ../cpu.o ../cpuexec.o ../cpuops.o ../crosshairs.o ../dma.o ../dsp.o ../dsp1.o ../dsp2.o ../dsp3.o ../dsp4.o ../fxinst.o ../fxemu.o ../gfx.o ../globals.o ../memmap.o ../msu1.o ../movie.o ../obc1.o ../ppu.o ../stream.o ../sa1.o ../sa1cpu.o ../screenshot.o ../sdd1.o ../sdd1emu.o ../seta.o ../seta010.o ../seta011.o ../seta018.o ../snapshot.o ../snes9x.o ../spc7110.o ../srtc.o ../tile.o ../tileimpl-n1x1.o ../tileimpl-n2x1.o ../tileimpl-h2x1.o ../filter/2xsai.o ../filter/blit.o ../filter/epx.o ../filter/hq2x.o ../filter/snes_ntsc.o ../statemanager.o ../sha256.o ../bml.o ../fscompat.o unix.o x11.o
-DEFS       = -DMITSHM
+OBJECTS   += ../common/avi_writer.o ../common/movie_avi.o
+DEFS       = -DMITSHM -DMOVIE_AVI_SUPPORT
+ifneq (,$(findstring -DZLIB,@S9XDEFS@))
+OBJECTS   += ../kaillera/native.o ../kaillera/directory.o ../kaillera/krec.o
+OBJECTS   += ../n02/common/k_socket.o ../n02/kcore/kaillera_core.o ../n02/core/p2p_core.o ../n02/core/p2p_instruction.o
+KAILLERA_LIBS = -lcurl -pthread
+DEFS      += -DNATIVE_KAILLERA
+endif
+
 
 ifdef S9XDEBUGGER
 OBJECTS   += ../debug.o ../fxdbg.o
@@ -52,7 +60,7 @@ configure: configure.ac
 	exit 1
 
 snes9x: $(OBJECTS)
-	$(CCC) $(LDFLAGS) $(INCLUDES) -o $@ $(OBJECTS) -lm @S9XLIBS@
+	$(CCC) $(LDFLAGS) $(INCLUDES) -o $@ $(OBJECTS) -lm @S9XLIBS@ $(KAILLERA_LIBS)
 
 ../jma/s9x-jma.o: ../jma/s9x-jma.cpp
 	$(CCC) $(INCLUDES) -c $(CCFLAGS) -fexceptions $*.cpp -o $@

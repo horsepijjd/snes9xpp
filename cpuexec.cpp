@@ -12,6 +12,12 @@
 #include "fxemu.h"
 #include "snapshot.h"
 #include "movie.h"
+#ifdef MOVIE_AVI_SUPPORT
+#include "common/movie_avi.h"
+#endif
+#ifdef NATIVE_KAILLERA
+#include "kaillera/native.h"
+#endif
 #ifdef DEBUGGER
 #include "debug.h"
 #include "missing.h"
@@ -21,6 +27,12 @@ static inline void S9xReschedule (void);
 
 void S9xMainLoop (void)
 {
+#ifdef NATIVE_KAILLERA
+    S9xKailleraFrame kaillera;
+    if (!kaillera.ready)
+        return;
+#endif
+
 	#define CHECK_FOR_IRQ_CHANGE() \
 	if (Timings.IRQFlagChanging) \
 	{ \
@@ -331,6 +343,14 @@ void S9xDoHEventProcessing (void)
 					if (!(CPU.Flags & FRAME_ADVANCE_FLAG))
 				#endif
 				{
+#ifdef MOVIE_AVI_SUPPORT
+                    if (S9xMovieAVIActive())
+                    {
+                        IPPU.RenderThisFrame = true;
+                        IPPU.SkippedFrames = 0;
+                    }
+                    else
+#endif
 					S9xSyncSpeed();
 				}
 

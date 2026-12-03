@@ -195,7 +195,7 @@ void S9xSamplesAvailable(void *userdata)
     if (space_free < samples)
         samples = space_free & ~1;
 
-    if (samples == 0)
+    if (samples <= 0)
     {
         S9xClearSamples();
         return;

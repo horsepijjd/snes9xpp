@@ -11,6 +11,9 @@
 #include "controls.h"
 #include "cheats.h"
 #include "movie.h"
+#ifdef NATIVE_KAILLERA
+#include "kaillera/native.h"
+#endif
 #include "display.h"
 #include "conffile.h"
 #include "crosshairs.h"
@@ -175,6 +178,38 @@ static int pointer_pressed_last_y = 0;
 
 static bool setting_superscope_reverse_buttons = false;
 
+#ifdef NATIVE_KAILLERA
+static bool kaillera_editing;
+static bool kaillera_submitted;
+static std::string kaillera_text;
+
+static void kaillera_keyboard(bool down, unsigned key, uint32_t character, uint16_t modifiers)
+{
+    if (!down || kaillera_submitted)
+        return;
+    if (!kaillera_editing)
+    {
+        if (key == RETROK_t && (modifiers & RETROKMOD_CTRL))
+        {
+            kaillera_text.clear();
+            kaillera_editing = true;
+        }
+        return;
+    }
+    if (key == RETROK_ESCAPE)
+        kaillera_editing = false;
+    else if (key == RETROK_RETURN)
+    {
+        kaillera_editing = false;
+        kaillera_submitted = true;
+    }
+    else if (key == RETROK_BACKSPACE && !kaillera_text.empty())
+        kaillera_text.pop_back();
+    else if (character >= 32 && character < 127 && kaillera_text.size() < 240)
+        kaillera_text += static_cast<char>(character);
+}
+#endif
+
 void retro_set_environment(retro_environment_t cb)
 {
     environ_cb = cb;
@@ -200,6 +235,10 @@ void retro_set_environment(retro_environment_t cb)
     cb(RETRO_ENVIRONMENT_SET_SUBSYSTEM_INFO,  (void*)subsystems);
 
     libretro_set_core_options(environ_cb);
+#ifdef NATIVE_KAILLERA
+    static struct retro_keyboard_callback keyboard = {kaillera_keyboard};
+    environ_cb(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, &keyboard);
+#endif
 
     static const struct retro_controller_description port_1[] = {
         { "None", RETRO_DEVICE_NONE },
@@ -432,6 +471,11 @@ static void update_variables(void)
     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
         if (strcmp(var.value, "enabled") == 0)
             randomize_memory = true;
+
+    var.key = "snes9x_zsnes_text";
+    var.value = NULL;
+    Settings.UseZSNESFont = environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+                            var.value && !strcmp(var.value, "enabled");
 
     var.key = "snes9x_overscan";
 
@@ -1156,6 +1200,9 @@ bool retro_load_game(const struct retro_game_info *game)
     if (!rom_loaded && log_cb)
         log_cb(RETRO_LOG_ERROR, "ROM loading failed...\n");
 
+#ifdef NATIVE_KAILLERA
+    Settings.StopEmulation = !rom_loaded;
+#endif
     return rom_loaded;
 }
 
@@ -1288,11 +1335,21 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info *i
         g_geometry_update = true;
     }
 
+#ifdef NATIVE_KAILLERA
+    Settings.StopEmulation = !rom_loaded;
+#endif
     return rom_loaded;
 }
 
 void retro_unload_game(void)
-{}
+{
+#ifdef NATIVE_KAILLERA
+    S9xKailleraDisconnect();
+    S9xKailleraRecordNextGame({});
+    Settings.StopEmulation = true;
+    kaillera_editing = kaillera_submitted = false;
+#endif
+}
 
 static void map_buttons();
 
@@ -1844,12 +1901,27 @@ void retro_run()
     }
 
     poll_cb();
+#ifdef NATIVE_KAILLERA
+    if (kaillera_submitted)
+    {
+        kaillera_submitted = false;
+        S9xKailleraCommand(kaillera_text);
+    }
+    else if (kaillera_editing)
+    {
+        const auto start = kaillera_text.size() > 28 ? kaillera_text.size() - 28 : 0;
+        S9xSetInfoStringChat(("Kaillera > " + kaillera_text.substr(start)).c_str());
+    }
+#endif
     report_buttons();
     S9xMainLoop();
 }
 
 void retro_deinit()
 {
+#ifdef NATIVE_KAILLERA
+    S9xKailleraDisconnect();
+#endif
     S9xDeinitAPU();
     Memory.Deinit();
     S9xGraphicsDeinit();
@@ -2117,6 +2189,9 @@ bool S9xPollPointer(unsigned int, short*, short*) { return false; }
 
 void S9xMessage(int type, int, const char* s)
 {
+    if (Settings.UseZSNESFont && type == S9X_INFO)
+        S9xSetInfoString(s);
+
     if (!log_cb) return;
 
     switch (type)

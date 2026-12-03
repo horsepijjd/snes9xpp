@@ -6,6 +6,7 @@
 
 #include "gtk_netplay_dialog.h"
 #include "gtk_s9x.h"
+#include "snes9x.h"
 
 Snes9xNetplayDialog::Snes9xNetplayDialog(Snes9xConfig *config)
     : GtkBuilderWindow("netplay_dialog")
@@ -90,11 +91,19 @@ bool Snes9xNetplayDialog::show()
 {
     settings_to_dialog();
 
-    auto result = Glib::RefPtr<Gtk::Dialog>::cast_static(window)->run();
+    auto dialog = Glib::RefPtr<Gtk::Dialog>::cast_static(window);
+    Gtk::Entry username;
+    username.set_placeholder_text(_("Nickname"));
+    username.set_max_length(sizeof(Settings.NetplayUsername) - 1);
+    username.set_text(Settings.NetplayUsername[0] ? Settings.NetplayUsername : "Player");
+    dialog->get_content_area()->pack_start(username, Gtk::PACK_SHRINK);
+    username.show();
+    auto result = dialog->run();
     window->hide();
 
     if (result == Gtk::RESPONSE_OK)
     {
+        snprintf(Settings.NetplayUsername, sizeof(Settings.NetplayUsername), "%s", username.get_text().c_str());
         settings_from_dialog();
         return true;
     }

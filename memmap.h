@@ -82,6 +82,7 @@ struct CMemory
 	char	ROMId[5];
 	int32	CompanyId;
 	uint8	ROMRegion;
+    uint8   ROMRevision;
 	uint8	ROMSpeed;
 	uint8	ROMType;
 	uint8	ROMSize;
@@ -120,6 +121,7 @@ struct CMemory
 	bool8	LoadGNEXT ();
 	bool8	LoadSRAM (const char *);
 	bool8	SaveSRAM (const char *);
+    bool SaveROM(const char *filename);
 	void	ClearSRAM (bool8 onlyNonSavedSRAM = 0);
 	bool8	LoadSRTC (void);
 	bool8	SaveSRTC (void);
