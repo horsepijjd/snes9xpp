@@ -38,7 +38,66 @@ static EmuSettingsWindow *g_emu_settings_window = nullptr;
 
 #ifdef NATIVE_KAILLERA
 #include "KailleraDialog.hpp"
+#include "matterbridge.h"
 
+static MatterbridgeMode chat_bridge_mode()
+{
+    return S9xMatterbridgeGameMode(S9xKailleraConnected() || S9xKailleraIsActive());
+}
+
+static void show_chat_options(QWidget *parent, EmuApplication &app)
+{
+    auto mode = MatterbridgeMode::Off;
+    app.emu_thread->runOnThread([&mode] { mode = chat_bridge_mode(); }, true);
+    if (mode == MatterbridgeMode::Off)
+        return;
+
+    static QString session_token;
+    QDialog dialog(parent);
+    dialog.setWindowTitle(QObject::tr("Chat Options"));
+    auto *form = new QFormLayout(&dialog);
+    auto *enabled = new QCheckBox(QObject::tr("Enable Matterbridge for this session"), &dialog);
+    enabled->setChecked(S9xMatterbridgeEnabled(mode));
+    form->addRow(enabled);
+    form->addRow(new QLabel(QObject::tr("Share in-game chat with the channels in this gateway."), &dialog));
+    auto *url = new QLineEdit(QString::fromStdString(app.config->matterbridge_url), &dialog);
+    auto *gateway = new QLineEdit(QString::fromStdString(app.config->matterbridge_gateway), &dialog);
+    auto *token = new QLineEdit(session_token, &dialog);
+    token->setEchoMode(QLineEdit::Password);
+    form->addRow(QObject::tr("API URL"), url);
+    form->addRow(QObject::tr("Gateway name"), gateway);
+    form->addRow(QObject::tr("Token (optional)"), token);
+    auto *status = new QLabel(QString::fromStdString(S9xMatterbridgeStatus()), &dialog);
+    status->setWordWrap(true);
+    form->addRow(status);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Apply | QDialogButtonBox::Close, &dialog);
+    form->addRow(buttons);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    QObject::connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, &dialog, [&] {
+        app.emu_thread->runOnThread([&mode] { mode = chat_bridge_mode(); }, true);
+        if (mode == MatterbridgeMode::Off)
+        {
+            dialog.reject();
+            return;
+        }
+        const MatterbridgeConfig config{url->text().toStdString(), gateway->text().toStdString(), token->text().toStdString()};
+        if (enabled->isChecked() && !S9xMatterbridgeConfigure(config, mode))
+        {
+            QMessageBox::warning(&dialog, QObject::tr("Matterbridge"),
+                                 QObject::tr("Enter an HTTP or HTTPS API URL and a gateway name. The optional token must contain no spaces."));
+            return;
+        }
+        if (!enabled->isChecked())
+            S9xMatterbridgeStop(mode);
+        app.config->matterbridge_url = config.url;
+        app.config->matterbridge_gateway = config.gateway;
+        session_token = token->text();
+    });
+    QTimer timer;
+    QObject::connect(&timer, &QTimer::timeout, &dialog, [status] { status->setText(QString::fromStdString(S9xMatterbridgeStatus())); });
+    timer.start(250);
+    dialog.exec();
+}
 #endif
 
 EmuMainWindow::EmuMainWindow(EmuApplication *app)
@@ -342,10 +401,30 @@ void EmuMainWindow::createWidgets()
                     S9xNPSendChat(text.constData());
                 else
 #endif
+                if (chat_bridge_mode() == MatterbridgeMode::Offline)
+                    S9xChatSubmitOffline(text.constData());
+                else
                     S9xKailleraSendChat(text.toStdString());
             });
     });
     chat->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_T));
+    auto *chat_options = netplay_menu->addAction(tr("Chat Options…"), this, [this] { show_chat_options(this, *app); });
+    connect(netplay_menu, &QMenu::aboutToShow, this, [this, chat_options] {
+        bool can_configure = false;
+        app->emu_thread->runOnThread([&can_configure] { can_configure = chat_bridge_mode() != MatterbridgeMode::Off; }, true);
+        chat_options->setEnabled(can_configure);
+    });
+    auto *bridge_timer = new QTimer(this);
+    connect(bridge_timer, &QTimer::timeout, this, [this] {
+        if (S9xMatterbridgeEnabled(MatterbridgeMode::Offline))
+            app->emu_thread->runOnThread([] {
+                if (chat_bridge_mode() == MatterbridgeMode::Offline)
+                    S9xChatReceiveOffline();
+                else
+                    S9xMatterbridgeStop(MatterbridgeMode::Offline);
+            });
+    });
+    bridge_timer->start(100);
     add_option(netplay_menu, tr("Hide Chat"), app->config->hide_netplay_chat);
     add_option(netplay_menu, tr("Transfer Kaillera SRAM"), app->config->kaillera_transfer_sram);
     add_option(netplay_menu, tr("Disable Kaillera Savestate Transfers"), app->config->kaillera_disable_state_transfer);

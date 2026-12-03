@@ -243,6 +243,7 @@
 		30F72BE929CF588B000235A8 /* S9xOpenMultipleViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 30F72BE729CF588B000235A8 /* S9xOpenMultipleViewController.m */; };
 		30F72BEA29CF588B000235A8 /* S9xOpenMultipleViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 30F72BE829CF588B000235A8 /* S9xOpenMultipleViewController.xib */; };
 		B71D5F8D1B3C453900030001 /* chat.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020001 /* chat.cpp */; };
+		B71D5F8D1B3C45390003001D /* matterbridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C45390002001D /* matterbridge.cpp */; };
 		B71D5F8D1B3C453900030002 /* native.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020002 /* native.cpp */; };
 		B71D5F8D1B3C453900030003 /* k_socket.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020003 /* k_socket.cpp */; };
 		B71D5F8D1B3C453900030004 /* kaillera_core.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020004 /* kaillera_core.cpp */; };
@@ -588,6 +589,7 @@
 		F5C108DD0386806001A80002 /* QuickTime.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuickTime.framework; path = /System/Library/Frameworks/QuickTime.framework; sourceTree = "<absolute>"; };
 		F5FC76BD03873BBF01A80002 /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = /System/Library/Frameworks/IOKit.framework; sourceTree = "<absolute>"; };
 		B71D5F8D1B3C453900020001 /* chat.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = chat.cpp; path = chat.cpp; sourceTree = "<group>"; };
+		B71D5F8D1B3C45390002001D /* matterbridge.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = matterbridge.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C453900020002 /* native.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = native.cpp; path = kaillera/native.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C453900020003 /* k_socket.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = k_socket.cpp; path = n02/common/k_socket.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C453900020004 /* kaillera_core.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = kaillera_core.cpp; path = n02/kcore/kaillera_core.cpp; sourceTree = "<group>"; };
@@ -987,6 +989,7 @@
 				B71D5F8D1B3C453900020003 /* k_socket.cpp */,
 				B71D5F8D1B3C453900020002 /* native.cpp */,
 				B71D5F8D1B3C453900020001 /* chat.cpp */,
+				B71D5F8D1B3C45390002001D /* matterbridge.cpp */,
 				EA813E86066F5076004F99B5 /* movie.h */,
 				BF0B39DE1FA580F9002B04D3 /* msu1.cpp */,
 				BF0B39E21FA58124002B04D3 /* msu1.h */,
@@ -1433,6 +1436,7 @@
 				B71D5F8D1B3C453900030003 /* k_socket.cpp in Sources */,
 				B71D5F8D1B3C453900030002 /* native.cpp in Sources */,
 				B71D5F8D1B3C453900030001 /* chat.cpp in Sources */,
+				B71D5F8D1B3C45390003001D /* matterbridge.cpp in Sources */,
 				30D15D4722CE6B74005BC352 /* msu1.cpp in Sources */,
 				30D15D4822CE6B74005BC352 /* obc1.cpp in Sources */,
 				30D15D4922CE6B74005BC352 /* ppu.cpp in Sources */,

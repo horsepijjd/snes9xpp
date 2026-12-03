@@ -52,6 +52,9 @@
 #include "netplay.h"
 #include "movie.h"
 #include "chat.h"
+#ifdef MATTERBRIDGE_SUPPORT
+#include "matterbridge.h"
+#endif
 
 #ifdef __WIN32__
 #define NP_ONE_CLIENT 1
@@ -295,6 +298,11 @@ void S9xNPServerSendChat(const char *message)
     line [sizeof (line) - 1] = 0;
 
     S9xChatWrite (1, S9xNPResolveLocalUsername (), message);
+#ifdef MATTERBRIDGE_SUPPORT
+    char chat [NP_MAX_CHAT_MESSAGE_LEN + 1];
+    snprintf (chat, sizeof (chat), "%s", message);
+    S9xMatterbridgeSend (MatterbridgeMode::Host, S9xNPResolveLocalUsername (), chat);
+#endif
 
     if (!(Settings.NetPlay && NetPlay.Connected))
         S9xNPDisplayChatMessage (line);
@@ -813,25 +821,28 @@ void S9xNPProcessClient (int c)
                 return;
             }
 
-            data = new uint8 [len - 7];
-            if (!S9xNPSGetData (NPServer.Clients [c].Socket, data, len - 7))
+            uint8 chat [NP_MAX_CHAT_MESSAGE_LEN + 1];
+            if (!S9xNPSGetData (NPServer.Clients [c].Socket, chat, len - 7))
             {
                 S9xNPSetWarning ("SERVER: Failed to get CHAT message content from client.");
                 S9xNPShutdownClient (c, TRUE);
                 return;
             }
 
-            if (!NPServer.Clients [c].SaidHello || !memchr (data, 0, len - 7))
+            if (!NPServer.Clients [c].SaidHello || !memchr (chat, 0, len - 7))
             {
-                delete[] data;
                 S9xNPSetWarning ("SERVER: Client CHAT message format error.");
                 S9xNPShutdownClient (c, TRUE);
                 return;
             }
 
-            S9xChatWrite ((uint8) (c + 1), S9xNPServerClientName (c), (char *) data);
-            S9xNPBroadcastChat (c + 1, (char *) data);
-            delete[] data;
+            const char *name = S9xNPServerClientName (c);
+            const char *message = (const char *) chat;
+            S9xChatWrite ((uint8) (c + 1), name, message);
+#ifdef MATTERBRIDGE_SUPPORT
+            S9xMatterbridgeSend (MatterbridgeMode::Host, name, message);
+#endif
+            S9xNPBroadcastChat (c + 1, message);
             break;
         }
         case NP_CLNT_FREEZE_FILE:
@@ -1194,6 +1205,19 @@ void S9xNPServerLoop (void *)
             }
         } while (res > 0);
 
+#ifdef MATTERBRIDGE_SUPPORT
+        // Broadcast from the server thread to keep each client's sequence in order.
+        std::string bridge_line;
+        for (int i = 0; i < 4 && server_continue &&
+             S9xMatterbridgeReceive (MatterbridgeMode::Host, bridge_line); ++i)
+        {
+            S9xChatWrite (0, "Matterbridge", bridge_line.c_str () + sizeof(CHAT_MATTERBRIDGE_PREFIX) - 1);
+            S9xNPBroadcastChat (1, bridge_line.c_str ());
+            if (!NetPlay.Connected)
+                S9xNPDisplayChatMessage (bridge_line.c_str ());
+        }
+#endif
+
  #ifdef __WIN32__
         success = WaitForSingleObject (GUI.ServerTimerSemaphore, 200) == WAIT_OBJECT_0;
  #else
@@ -1320,11 +1344,19 @@ bool8 S9xNPStartServer (int port)
     {
         bool8 started = (_beginthread (S9xNPServerLoop, 0, &p) != (uintptr_t)(~0));
         if (started)
+        {
+#ifdef MATTERBRIDGE_SUPPORT
+            S9xMatterbridgeStop (MatterbridgeMode::Offline);
+#endif
             NetPlay.ChatActive = TRUE;
+        }
         return started;
     }
 #else
     {
+#ifdef MATTERBRIDGE_SUPPORT
+        S9xMatterbridgeStop (MatterbridgeMode::Offline);
+#endif
         NetPlay.ChatActive = TRUE;
         S9xNPServerLoop(NULL);
         return (TRUE);
@@ -1340,6 +1372,9 @@ void S9xNPStopServer ()
     printf ("SERVER: Stopping server @%ld\n", S9xGetMilliTime () - START);
 #endif
     server_continue = FALSE;
+#ifdef MATTERBRIDGE_SUPPORT
+    S9xMatterbridgeStop (MatterbridgeMode::Host);
+#endif
     NetPlay.ChatActive = FALSE;
     close (NPServer.Socket);
 

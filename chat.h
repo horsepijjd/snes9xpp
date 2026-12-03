@@ -20,10 +20,17 @@ void S9xChatUpdate(void);
 bool8 S9xChatGetFilename(const char *movie_filename, char *chat_filename, size_t chat_filename_size);
 
 #define CHAT_INPUT_MAX_LEN 240
+#define CHAT_MATTERBRIDGE_PREFIX "[Matterbridge] "
+
+#ifdef MATTERBRIDGE_SUPPORT
+bool S9xChatSubmitOffline(const char *message);
+void S9xChatReceiveOffline();
+#endif
 
 #ifdef __WIN32__
 #include <windows.h>
 
+bool S9xChatInputCanOpen(void);
 bool S9xChatInputOpen(bool swallow_char);
 void S9xChatInputClose(void);
 bool S9xChatInputWantsKeyboardCapture(void);

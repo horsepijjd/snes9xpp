@@ -27,6 +27,58 @@ static bool8 S9xChatDisplayEnabled(void)
 #include <string>
 #include <algorithm>
 
+#ifdef MATTERBRIDGE_SUPPORT
+#include "matterbridge.h"
+#ifdef NETPLAY_SUPPORT
+#include "netplay.h"
+#endif
+
+MatterbridgeMode S9xMatterbridgeGameMode(bool kaillera)
+{
+    if (kaillera)
+        return MatterbridgeMode::Off;
+#ifdef NETPLAY_SUPPORT
+    if (Settings.NetPlayServer)
+        return MatterbridgeMode::Host;
+    if (Settings.NetPlay || NetPlay.Connected)
+        return MatterbridgeMode::Off;
+#endif
+    return MatterbridgeMode::Offline;
+}
+
+bool S9xChatSubmitOffline(const char *message)
+{
+    if (!message || !*message)
+        return false;
+
+    auto text = std::string(message, std::min<size_t>(strlen(message), CHAT_INPUT_MAX_LEN));
+    const bool bridged = !Settings.StopEmulation && S9xMatterbridgeEnabled(MatterbridgeMode::Offline);
+    if (bridged)
+        S9xMatterbridgeSend(MatterbridgeMode::Offline, Settings.NetplayUsername, text.c_str());
+    const bool recorded = S9xChatWrite(0, nullptr, text.c_str());
+    if (bridged || recorded)
+    {
+        if (Settings.UseZSNESFont)
+            S9xSetInfoStringChat(text.c_str());
+        else
+            S9xSetInfoString(text.c_str());
+    }
+    return bridged || recorded;
+}
+
+void S9xChatReceiveOffline()
+{
+    std::string line;
+    for (int i = 0; i < 4 && S9xMatterbridgeReceive(MatterbridgeMode::Offline, line); ++i)
+    {
+        if (Settings.StopEmulation)
+            continue;
+        S9xChatWrite(0, "Matterbridge", line.c_str() + sizeof(CHAT_MATTERBRIDGE_PREFIX) - 1);
+        S9xChatDisplay(nullptr, line.c_str());
+    }
+}
+#endif
+
 void S9xChatDisplay(const char *name, const char *message)
 {
     if (!S9xChatDisplayEnabled())

@@ -247,6 +247,8 @@ bool EmuConfig::setDefaults(int section)
         auto_record_netplay_movie = false;
         auto_stop_netplay_movie = false;
         hide_netplay_chat = false;
+        matterbridge_url = "http://127.0.0.1:4242";
+        matterbridge_gateway.clear();
         kaillera_transfer_sram = true;
         allow_client_sram_save = false;
         kaillera_disable_state_transfer = false;
@@ -479,6 +481,8 @@ void EmuConfig::config(std::string filename, bool write)
     Bool("AutoRecordNetplayMovie", auto_record_netplay_movie);
     Bool("AutoStopMovieOnNetplayEnd", auto_stop_netplay_movie);
     Bool("HideNetplayChat", hide_netplay_chat);
+    String("MatterbridgeUrl", matterbridge_url);
+    String("MatterbridgeGateway", matterbridge_gateway);
     Bool("KailleraTransferSRAM", kaillera_transfer_sram);
     Bool("AllowNetplaySRAMSave", allow_client_sram_save);
     Bool("KailleraDisableStateTransfer", kaillera_disable_state_transfer);

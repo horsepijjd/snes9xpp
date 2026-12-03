@@ -80,11 +80,12 @@ target_include_directories(snes9x-core PRIVATE ../)
 target_compile_definitions(snes9x-core PRIVATE ${DEFINES} ZLIB HAVE_STDINT_H ALLOW_CPU_OVERCLOCK)
 
 if(NOT WIN32)
-    list(APPEND DEFINES NATIVE_KAILLERA MOVIE_AVI_SUPPORT)
-    target_compile_definitions(snes9x-core PRIVATE NATIVE_KAILLERA NETPLAY_SUPPORT MOVIE_AVI_SUPPORT
+    list(APPEND DEFINES NATIVE_KAILLERA MOVIE_AVI_SUPPORT MATTERBRIDGE_SUPPORT)
+    target_compile_definitions(snes9x-core PRIVATE NATIVE_KAILLERA NETPLAY_SUPPORT MOVIE_AVI_SUPPORT MATTERBRIDGE_SUPPORT
         HAVE_MKSTEMP "DATADIR=\"${CMAKE_INSTALL_FULL_DATAROOTDIR}/snes9x\"")
     list(APPEND DEFINES NETPLAY_SUPPORT)
     target_sources(snes9x-core PRIVATE
+        ../matterbridge.cpp
         ../common/avi_writer.cpp
         ../common/movie_avi.cpp
         ../kaillera/native.cpp

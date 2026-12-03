@@ -20,6 +20,7 @@
 #include "wsnes9x.h"
 #include "wlanguage.h"
 #include "kaillera.h"
+#include "matterbridge_dialog.h"
 #include "../display.h"
 #include "../conffile.h"
 #include "../spc7110.h"
@@ -1616,6 +1617,8 @@ void WinRegisterConfigItems() {
   AddUInt("Port", Settings.Port, NP_DEFAULT_PORT);
   AddString("Server", Settings.ServerName, 128, "");
   AddString("Username", Settings.NetplayUsername, 128, "");
+  AddString("MatterbridgeUrl", MatterbridgeUrl, _countof(MatterbridgeUrl), "http://127.0.0.1:4242");
+  AddString("MatterbridgeGateway", MatterbridgeGateway, _countof(MatterbridgeGateway), "");
   AddBool2("SyncByReset", NPServer.SyncByReset, true);
   AddBool2("SendROMImageOnConnect", NPServer.SendROMImageOnConnect, false);
   AddUInt("MaxFrameSkip", NetPlay.MaxFrameSkip, 10);

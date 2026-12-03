@@ -116,6 +116,8 @@ class Snes9xConfig
     int netplay_max_frame_loss;
     std::string netplay_last_rom;
     std::string netplay_last_host;
+    std::string matterbridge_url;
+    std::string matterbridge_gateway;
     int netplay_last_port;
     bool netplay_activated;
     bool netplay_server_up;

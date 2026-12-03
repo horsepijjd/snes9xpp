@@ -42,6 +42,7 @@
 #include "snapshot.h"
 #include "netplay.h"
 #include "chat.h"
+#include "matterbridge.h"
 #include "common/movie_avi.h"
 #include "kaillera/native.h"
 #include "kaillera/directory.h"
@@ -50,7 +51,8 @@
 
 static void send_netplay_chat(Gtk::Window &parent)
 {
-    if (!S9xKailleraConnected() && !NetPlay.ChatActive)
+    if (!S9xKailleraConnected() && !NetPlay.ChatActive &&
+        (Settings.StopEmulation || !S9xMatterbridgeEnabled(MatterbridgeMode::Offline)))
         return;
 
     Gtk::Dialog dialog(_("Netplay Chat"), parent, true);
@@ -67,8 +69,89 @@ static void send_netplay_chat(Gtk::Window &parent)
 
     if (S9xKailleraConnected())
         S9xKailleraSendChat(text.get_text().raw());
-    else
+    else if (NetPlay.Connected)
         S9xNPSendChat(text.get_text().c_str());
+    else if (S9xMatterbridgeGameMode(S9xKailleraIsActive()) == MatterbridgeMode::Offline)
+        S9xChatSubmitOffline(text.get_text().c_str());
+}
+
+static MatterbridgeMode matterbridge_game_mode()
+{
+    return S9xMatterbridgeGameMode(S9xKailleraConnected() || S9xKailleraIsActive());
+}
+
+static void show_chat_options(Gtk::Window &parent, Snes9xConfig &config)
+{
+    if (matterbridge_game_mode() == MatterbridgeMode::Off)
+        return;
+
+    static std::string session_token;
+    Gtk::Dialog dialog(_("Chat Options"), parent, true);
+    dialog.add_button(_("Close"), Gtk::RESPONSE_CLOSE);
+    dialog.add_button(_("Apply"), Gtk::RESPONSE_APPLY);
+    dialog.set_default_size(420, -1);
+    auto &content = *dialog.get_content_area();
+    content.set_border_width(12);
+    content.set_spacing(8);
+    Gtk::CheckButton enabled(_("Enable Matterbridge for this session"));
+    enabled.set_active(S9xMatterbridgeEnabled(matterbridge_game_mode()));
+    content.pack_start(enabled, false, false);
+    Gtk::Label description(_("Share in-game chat with the channels in this gateway."));
+    description.set_xalign(0.0);
+    content.pack_start(description, false, false);
+    Gtk::Grid fields;
+    fields.set_column_spacing(8);
+    fields.set_row_spacing(6);
+    Gtk::Entry url, gateway, token;
+    Gtk::Label url_label(_("API URL")), gateway_label(_("Gateway name")), token_label(_("Token (optional)"));
+    url.set_text(config.matterbridge_url);
+    gateway.set_text(config.matterbridge_gateway);
+    token.set_text(session_token);
+    token.set_visibility(false);
+    const auto add_field = [&](Gtk::Label &label, Gtk::Entry &entry, int row) {
+        label.set_xalign(0.0);
+        label.set_mnemonic_widget(entry);
+        entry.set_hexpand(true);
+        fields.attach(label, 0, row, 1, 1);
+        fields.attach(entry, 1, row, 1, 1);
+    };
+    add_field(url_label, url, 0);
+    add_field(gateway_label, gateway, 1);
+    add_field(token_label, token, 2);
+    content.pack_start(fields, false, false);
+
+    Gtk::Label status(S9xMatterbridgeStatus());
+    status.set_xalign(0.0);
+    status.set_line_wrap(true);
+    content.pack_start(status, false, false);
+    auto refresh_status = Glib::signal_timeout().connect([&status] {
+        status.set_text(S9xMatterbridgeStatus());
+        return true;
+    }, 250);
+    dialog.show_all();
+    while (dialog.run() == Gtk::RESPONSE_APPLY)
+    {
+        const auto mode = matterbridge_game_mode();
+        if (mode == MatterbridgeMode::Off)
+            break;
+        if (enabled.get_active())
+        {
+            if (!S9xMatterbridgeConfigure({url.get_text().raw(), gateway.get_text().raw(), token.get_text().raw()}, mode))
+            {
+                Gtk::MessageDialog error(dialog, _("Enter an HTTP or HTTPS API URL and a gateway name. The optional token must contain no spaces."),
+                                         false, Gtk::MESSAGE_WARNING, Gtk::BUTTONS_OK, true);
+                error.run();
+                continue;
+            }
+        }
+        else
+            S9xMatterbridgeStop(mode);
+        config.matterbridge_url = url.get_text().raw();
+        config.matterbridge_gateway = gateway.get_text().raw();
+        session_token = token.get_text().raw();
+        status.set_text(S9xMatterbridgeStatus());
+    }
+    refresh_status.disconnect();
 }
 
 static Glib::RefPtr<Gtk::FileFilter> get_save_states_file_filter()
@@ -351,6 +434,22 @@ void Snes9xWindow::connect_signals()
     auto *netplay_options = Gtk::manage(new Gtk::MenuItem(_("Netplay Options")));
     auto *options = Gtk::manage(new Gtk::Menu);
     netplay_options->set_submenu(*options);
+    auto *chat_options = Gtk::manage(new Gtk::MenuItem(_("Chat Options…")));
+    chat_options->signal_activate().connect([this] { show_chat_options(*window.get(), *this->config); });
+    options->signal_map().connect([chat_options] {
+        chat_options->set_sensitive(matterbridge_game_mode() != MatterbridgeMode::Off);
+    });
+    options->append(*chat_options);
+    Glib::signal_timeout().connect([] {
+        const auto mode = matterbridge_game_mode();
+        if (mode != MatterbridgeMode::Host)
+            S9xMatterbridgeStop(MatterbridgeMode::Host);
+        if (mode == MatterbridgeMode::Offline)
+            S9xChatReceiveOffline();
+        else
+            S9xMatterbridgeStop(MatterbridgeMode::Offline);
+        return true;
+    }, 100);
     const std::pair<const char *, bool8 *> toggles[] = {
         {_("Hide Chat"), &Settings.HideNetplayChat},
         {_("Save Cheats in the Legacy Format"), &Settings.UseOldCheatsFormat},

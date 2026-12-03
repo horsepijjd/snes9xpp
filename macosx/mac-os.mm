@@ -30,6 +30,8 @@
 #import "snes9x.h"
 #include "kaillera/native.h"
 #include "kaillera/browser.h"
+#include "chat.h"
+#include "matterbridge.h"
 #include "common/movie_avi.h"
 #include <mutex>
 
@@ -367,6 +369,13 @@ static inline void EmulationLoop (void)
     {
         std::lock_guard<std::mutex> lock(kailleraMutex);
         S9xKailleraPoll();
+        if (S9xMatterbridgeEnabled(MatterbridgeMode::Offline))
+        {
+            if (S9xMatterbridgeGameMode(S9xKailleraConnected() || S9xKailleraIsActive()) == MatterbridgeMode::Offline)
+                S9xChatReceiveOffline();
+            else
+                S9xMatterbridgeStop(MatterbridgeMode::Offline);
+        }
         ProcessInput();
 
         if (!pauseEmulation || S9xKailleraIsActive())
@@ -3594,8 +3603,32 @@ static NSArray<NSString *> *KailleraCells(const std::vector<std::string> &values
     std::lock_guard<std::mutex> lock(kailleraMutex);
     if (NetPlay.ChatActive)
         S9xNPSendChat(text.UTF8String);
-    else
+    else if (S9xKailleraConnected() || S9xKailleraIsActive())
         S9xKailleraSendChat(text.UTF8String);
+    else if (running && S9xMatterbridgeGameMode(false) == MatterbridgeMode::Offline)
+        S9xChatSubmitOffline(text.UTF8String);
+}
+
+- (NSDictionary *)matterbridgeState
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    const auto mode = S9xMatterbridgeGameMode(S9xKailleraConnected() || S9xKailleraIsActive());
+    if (mode == MatterbridgeMode::Off)
+        return nil;
+    return @{@"enabled": @(S9xMatterbridgeEnabled(mode)),
+             @"status": [NSString stringWithUTF8String:S9xMatterbridgeStatus().c_str()]};
+}
+
+- (BOOL)configureMatterbridge:(BOOL)enabled url:(NSString *)url gateway:(NSString *)gateway token:(NSString *)token
+{
+    std::lock_guard<std::mutex> lock(kailleraMutex);
+    const auto mode = S9xMatterbridgeGameMode(S9xKailleraConnected() || S9xKailleraIsActive());
+    if (mode == MatterbridgeMode::Off)
+        return NO;
+    if (enabled)
+        return S9xMatterbridgeConfigure({url.UTF8String, gateway.UTF8String, token.UTF8String}, mode);
+    S9xMatterbridgeStop(mode);
+    return YES;
 }
 
 - (void)setVideoMode:(int)mode

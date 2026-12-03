@@ -8,6 +8,8 @@
 #include "../snes9x.h"
 #include "../movie.h"
 #include "../display.h"
+#include "../matterbridge.h"
+#include "matterbridge_dialog.h"
 
 #ifdef NETPLAY_SUPPORT
 #include "../netplay.h"
@@ -85,13 +87,15 @@ static bool S9xChatInputMessageHasContent(const std::string &message)
 	return false;
 }
 
-static bool S9xChatInputCanOpen(void)
+bool S9xChatInputCanOpen(void)
 {
 #ifdef NETPLAY_SUPPORT
 	if (Settings.NetPlay && NetPlay.Connected)
 		return true;
 #endif
-	return S9xMovieRecording() && Settings.ChatRecordEnabled;
+	return (S9xMovieRecording() && Settings.ChatRecordEnabled) ||
+		(!Settings.StopEmulation && S9xWinMatterbridgeCanConfigure() &&
+		 S9xMatterbridgeEnabled(MatterbridgeMode::Offline));
 }
 
 static void S9xChatInputSubmit(const std::string &message)
@@ -107,12 +111,9 @@ static void S9xChatInputSubmit(const std::string &message)
 	}
 #endif
 
-	if (S9xChatWrite(0, NULL, message.c_str())) {
-		if (Settings.UseZSNESFont)
-			S9xSetInfoStringChat(message.c_str());
-		else
-			S9xSetInfoString(message.c_str());
-	}
+	if (!S9xWinMatterbridgeCanConfigure())
+		S9xMatterbridgeStop(MatterbridgeMode::Offline);
+	S9xChatSubmitOffline(message.c_str());
 }
 
 void S9xChatInputClose(void)

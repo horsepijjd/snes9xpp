@@ -257,6 +257,8 @@ extern id<S9xInputDelegate> inputDelegate;
 - (void)leaveKailleraRoom;
 - (void)syncKailleraSRAM;
 - (void)sendKailleraChat:(NSString *)text;
+- (NSDictionary *)matterbridgeState;
+- (BOOL)configureMatterbridge:(BOOL)enabled url:(NSString *)url gateway:(NSString *)gateway token:(NSString *)token;
 
 - (void)setDeviceSetting:(S9xDeviceSetting)_deviceSetting;
 

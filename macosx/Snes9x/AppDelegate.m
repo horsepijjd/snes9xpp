@@ -31,6 +31,7 @@ NSWindowFrameAutosaveName const kCheatFinderWindowIdentifier = @"s9xCheatFinderW
 
 @interface AppDelegate () <S9xCheatFinderDelegate>
 @property (nonatomic, strong) S9xKailleraWindow *kailleraWindow;
+@property (nonatomic, copy) NSString *matterbridgeToken;
 @end
 
 @implementation AppDelegate
@@ -89,7 +90,8 @@ NSWindowFrameAutosaveName const kCheatFinderWindowIdentifier = @"s9xCheatFinderW
         @[@"Kaillera Client…", NSStringFromSelector(@selector(connectKaillera:)), @""],
         @[@"Disconnect", NSStringFromSelector(@selector(disconnectKaillera:)), @""],
         @[@"Sync Kaillera SRAM", NSStringFromSelector(@selector(syncKailleraSRAM:)), @""],
-        @[@"Send Chat…", NSStringFromSelector(@selector(sendKailleraChat:)), @"t"]
+        @[@"Send Chat…", NSStringFromSelector(@selector(sendKailleraChat:)), @"t"],
+        @[@"Chat Options…", NSStringFromSelector(@selector(showChatOptions:)), @""]
     ];
     for (NSArray<NSString *> *command in commands)
     {
@@ -183,6 +185,61 @@ NSWindowFrameAutosaveName const kCheatFinderWindowIdentifier = @"s9xCheatFinderW
     alert.window.initialFirstResponder = field;
     if ([alert runModal] == NSAlertFirstButtonReturn)
         [self.s9xEngine sendKailleraChat:field.stringValue];
+}
+
+- (void)showChatOptions:(id)sender
+{
+    NSDictionary *state = [self.s9xEngine matterbridgeState];
+    if (!state)
+        return;
+
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"Chat Options";
+    alert.informativeText = state[@"status"];
+    [alert addButtonWithTitle:@"Apply"];
+    [alert addButtonWithTitle:@"Cancel"];
+
+    NSView *fields = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 380, 130)];
+    NSButton *enabled = [NSButton checkboxWithTitle:@"Enable Matterbridge for this session" target:nil action:NULL];
+    enabled.frame = NSMakeRect(0, 108, 380, 22);
+    enabled.state = [state[@"enabled"] boolValue] ? NSOnState : NSOffState;
+    [fields addSubview:enabled];
+    NSTextField *description = [NSTextField labelWithString:@"Share in-game chat with the channels in this gateway."];
+    description.frame = NSMakeRect(0, 86, 380, 18);
+    [fields addSubview:description];
+    NSTextField *url = [[NSTextField alloc] initWithFrame:NSMakeRect(110, 57, 270, 22)];
+    url.stringValue = [defaults stringForKey:@"MatterbridgeUrl"] ?: @"http://127.0.0.1:4242";
+    NSTextField *gateway = [[NSTextField alloc] initWithFrame:NSMakeRect(110, 30, 270, 22)];
+    gateway.stringValue = [defaults stringForKey:@"MatterbridgeGateway"] ?: @"";
+    NSSecureTextField *token = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(110, 3, 270, 22)];
+    token.stringValue = self.matterbridgeToken ?: @"";
+    NSArray *labels = @[@"API URL", @"Gateway name", @"Token (optional)"];
+    NSArray<NSTextField *> *entries = @[url, gateway, token];
+    for (NSUInteger i = 0; i < entries.count; i++)
+    {
+        NSTextField *entry = entries[i];
+        NSTextField *label = [NSTextField labelWithString:labels[i]];
+        label.frame = NSMakeRect(0, NSMinY(entry.frame) + 2, 106, 18);
+        [fields addSubview:label];
+        [fields addSubview:entry];
+    }
+    alert.accessoryView = fields;
+    alert.window.initialFirstResponder = url;
+    while ([alert runModal] == NSAlertFirstButtonReturn)
+    {
+        if (![self.s9xEngine matterbridgeState])
+            return;
+        if ([self.s9xEngine configureMatterbridge:enabled.state == NSOnState
+                                              url:url.stringValue gateway:gateway.stringValue token:token.stringValue])
+        {
+            [defaults setObject:url.stringValue forKey:@"MatterbridgeUrl"];
+            [defaults setObject:gateway.stringValue forKey:@"MatterbridgeGateway"];
+            self.matterbridgeToken = token.stringValue;
+            return;
+        }
+        alert.informativeText = @"Enter an HTTP or HTTPS API URL and a gateway name. The optional token must contain no spaces.";
+    }
 }
 
 - (void)exportMovieToAVI:(id)sender
@@ -689,6 +746,10 @@ NSWindowFrameAutosaveName const kCheatFinderWindowIdentifier = @"s9xCheatFinderW
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem
 {
 	SEL action = menuItem.action;
+	if (action == @selector(showChatOptions:))
+		return [self.s9xEngine matterbridgeState] != nil;
+	if (action == @selector(sendKailleraChat:))
+		return YES;
 	if (action == @selector(resume:) || action == @selector(softwareReset:) || action == @selector(hardwareReset:)) {
 		return [self.s9xEngine isRunning] && [self.s9xEngine isPaused];
 	}

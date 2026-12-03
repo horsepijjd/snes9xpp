@@ -28,7 +28,7 @@ string(APPEND DATADIR ${CMAKE_INSTALL_PREFIX} "/" ${CMAKE_INSTALL_DATAROOTDIR} "
 string(APPEND LOCALEDIR ${CMAKE_INSTALL_PREFIX} "/" ${CMAKE_INSTALL_DATAROOTDIR} "/locale")
 add_compile_definitions(HAVE_LIBPNG
                         ZLIB SNES9X_GTK
-                        NETPLAY_SUPPORT NATIVE_KAILLERA MOVIE_AVI_SUPPORT
+                        NETPLAY_SUPPORT NATIVE_KAILLERA MOVIE_AVI_SUPPORT MATTERBRIDGE_SUPPORT
                         JMA_SUPPORT
                         UNZIP_SUPPORT
                         HAVE_MKSTEMP
@@ -333,6 +333,7 @@ list(APPEND SOURCES
     ../screenshot.cpp
     ../movie.cpp
     ../chat.cpp
+    ../matterbridge.cpp
     ../common/avi_writer.cpp
     ../common/movie_avi.cpp
     ../kaillera/native.cpp

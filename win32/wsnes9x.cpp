@@ -44,6 +44,8 @@
 #include "kaillera.h"
 #include "../movie.h"
 #include "../chat.h"
+#include "../matterbridge.h"
+#include "matterbridge_dialog.h"
 #include "../controls.h"
 #include "../conffile.h"
 #include "../statemanager.h"
@@ -2244,6 +2246,18 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
                 DlgKailleraOptions);
       RestoreSNESDisplay();
       break;
+    case ID_NETPLAY_SEND_CHAT:
+      if (!S9xKailleraOpenChat(false))
+        S9xChatInputOpen(false);
+      break;
+    case ID_NETPLAY_CHAT_OPTIONS:
+      if (S9xWinMatterbridgeCanConfigure()) {
+        RestoreGUIDisplay();
+        DialogBox(g_hInst, MAKEINTRESOURCE(IDD_CHAT_OPTIONS), hWnd,
+                  S9xWinMatterbridgeDialog);
+        RestoreSNESDisplay();
+      }
+      break;
     case ID_SOUND_8000HZ:
     case ID_SOUND_11025HZ:
     case ID_SOUND_16000HZ:
@@ -2635,6 +2649,9 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     break;
 
   case WM_DESTROY:
+    KillTimer(hWnd, MatterbridgeTimer);
+    S9xMatterbridgeStop(MatterbridgeMode::Offline);
+    S9xMatterbridgeStop(MatterbridgeMode::Host);
     /* Unload Kaillera client DLL and end any session (idempotent with WinMain).
      */
     S9xKailleraShutdown();
@@ -2905,6 +2922,12 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     break;
   case WM_NETPLAY_CHAT:
     S9xNPHandleUiMessage(uMsg, wParam, lParam);
+    break;
+  case WM_TIMER:
+    if (wParam == MatterbridgeTimer) {
+      S9xWinMatterbridgeUpdate();
+      return 0;
+    }
     break;
 #ifdef NETPLAY_SUPPORT
   case WM_USER + 3:
@@ -3609,6 +3632,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
   ChangeInputDevice();
 
   WinInit(hInstance);
+  SetTimer(GUI.hWnd, MatterbridgeTimer, 100, nullptr);
   if (GUI.HideMenu) {
     SetMenu(GUI.hWnd, NULL);
   }
@@ -4096,6 +4120,10 @@ static void CheckMenuStates() {
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_KAILLERA_CLIENT, FALSE, &mii);
   mii.fState = 0; /* Options always accessible */
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_KAILLERA_OPTIONS, FALSE, &mii);
+  mii.fState = S9xWinMatterbridgeCanConfigure() ? 0 : MFS_DISABLED;
+  SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_CHAT_OPTIONS, FALSE, &mii);
+  mii.fState = (S9xChatInputCanOpen() || S9xKailleraIsActive()) ? 0 : MFS_DISABLED;
+  SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_SEND_CHAT, FALSE, &mii);
   mii.fState = (S9xKailleraIsActive() || Settings.NetPlay) ? MFS_DISABLED : 0;
   SetMenuItemInfo(GUI.hMenu, ID_EMULATION_HACKS, FALSE, &mii);
 

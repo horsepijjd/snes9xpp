@@ -50,6 +50,8 @@ struct EmuConfig
     bool auto_record_netplay_movie;
     bool auto_stop_netplay_movie;
     bool hide_netplay_chat;
+    std::string matterbridge_url;
+    std::string matterbridge_gateway;
     bool kaillera_transfer_sram;
     bool allow_client_sram_save;
     bool kaillera_disable_state_transfer;

@@ -58,6 +58,9 @@
 #include "display.h"
 #include "movie.h"
 #include "chat.h"
+#ifdef MATTERBRIDGE_SUPPORT
+#include "matterbridge.h"
+#endif
 #include <string>
 #include <vector>
 
@@ -541,6 +544,9 @@ version of the protocol. Disconnecting.");
 
   NetPlay.PendingWait4Sync = TRUE;
   Settings.NetPlay = TRUE;
+#ifdef MATTERBRIDGE_SUPPORT
+  S9xMatterbridgeStop(MatterbridgeMode::Offline);
+#endif
   S9xNPResetJoypadReadPos();
   NetPlay.ServerSequenceNum = 1;
 
@@ -1008,10 +1014,17 @@ bool8 S9xNPWaitForHeartBeat() {
         }
 
         char line[NP_MAX_CHAT_MESSAGE_LEN + sizeof(NetPlay.ClientNames[0]) + 4];
-        S9xNPFormatChatLine(line, sizeof(line), player, message);
-        if (player != NetPlay.Player)
-          S9xChatWrite((uint8)player, S9xNPClientDisplayName(player), message);
-        S9xNPDisplayChatMessage(line);
+        constexpr auto bridge_prefix_size = sizeof(CHAT_MATTERBRIDGE_PREFIX) - 1;
+        if (player == 1 && strncmp(message, CHAT_MATTERBRIDGE_PREFIX, bridge_prefix_size) == 0) {
+          if (!Settings.NetPlayServer)
+            S9xChatWrite(0, "Matterbridge", message + bridge_prefix_size);
+          S9xNPDisplayChatMessage(message);
+        } else {
+          S9xNPFormatChatLine(line, sizeof(line), player, message);
+          if (player != NetPlay.Player)
+            S9xChatWrite((uint8)player, S9xNPClientDisplayName(player), message);
+          S9xNPDisplayChatMessage(line);
+        }
         delete[] chat;
         break;
       }

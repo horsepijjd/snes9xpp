@@ -386,6 +386,9 @@
     <ClCompile Include="..\chat.cpp">
       <Filter>Emu</Filter>
     </ClCompile>
+    <ClCompile Include="..\matterbridge.cpp">
+      <Filter>Emu</Filter>
+    </ClCompile>
     <ClCompile Include="..\c4.cpp">
       <Filter>Emu</Filter>
     </ClCompile>
@@ -585,6 +588,9 @@
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="chat_input.cpp">
+      <Filter>GUI</Filter>
+    </ClCompile>
+    <ClCompile Include="matterbridge_dialog.cpp">
       <Filter>GUI</Filter>
     </ClCompile>
     <ClCompile Include="render.cpp">

@@ -506,6 +506,7 @@
     <ClCompile Include="..\apu\bapu\smp\smp_state.cpp" />
     <ClCompile Include="..\bsx.cpp" />
     <ClCompile Include="..\chat.cpp" />
+    <ClCompile Include="..\matterbridge.cpp" />
     <ClCompile Include="..\c4.cpp" />
     <ClCompile Include="..\c4emu.cpp" />
     <ClCompile Include="..\cheats.cpp" />
@@ -661,6 +662,7 @@
     <ClCompile Include="kaillera.cpp" />
     <ClCompile Include="kaillera_game_names.cpp" />
     <ClCompile Include="chat_input.cpp" />
+    <ClCompile Include="matterbridge_dialog.cpp" />
     <ClCompile Include="render.cpp" />
     <ClCompile Include="wconfig.cpp" />
     <ClCompile Include="win32.cpp" />
@@ -716,6 +718,11 @@
       <Project>{99e9817a-4605-44af-8433-7048f0ec1859}</Project>
     </ProjectReference>
   </ItemGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>MATTERBRIDGE_SUPPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />
 </Project>

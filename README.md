@@ -10,12 +10,36 @@ This is the official source code repository for the Snes9x++ project.
 - **SRAM/savestate/hacks automatic sync through Kaillera** - Automatically syncs SRAM, savestates, and hacks (like Super FX overclock) during Kaillera sessions
 - **Netplay fixed** - Netplay functionality has been fixed
 - **On-screen chat for Kaillera and netplay** - Built-in on-screen chat for both Kaillera and netplay sessions
+- **Matterbridge chat** - Two-way chat with IRC, Discord, and other services during offline games and hosted TCP netplay
 - **Kaillera and Netplay won't overwrite your SRAM if you aren't hosting** - Protection against accidental SRAM overwrites when joining games
 - **Automatic SMV recording** - Automatic SMV recording for netplay, Kaillera, and offline gameplay
 - **SMV to AVI easy conversion** - Easy conversion of SMV movies to AVI format
 - **Can save patched ROMs** - Ability to save ROMs that have been patched
 - **Automatic multitap type selection on Kaillera** - Automatic multitap type selection during Kaillera sessions
 - **Sync improvements** - Netplay host can select the input type for the session, more desync prevention
+
+## Matterbridge chat
+
+Add a dedicated Matterbridge API account to the gateway that contains your IRC,
+Discord, or other channels. Set a message buffer and add the API channel in both
+directions. Give each concurrently bridged session its own API account because `/api/messages`
+consumes that account's message buffer. See the [Matterbridge API setup guide](https://github.com/42wim/matterbridge/wiki/API).
+
+```toml
+[api.snes9x]
+BindAddress = "127.0.0.1:4242"
+Buffer = 100
+RemoteNickFormat = "{NICK}"
+
+# Add to the gateway that already contains your external channels.
+[[gateway.inout]]
+account = "api.snes9x"
+channel = "api"
+```
+
+With a game loaded, open **Netplay → Chat Options** on Windows, macOS, or the Unix Qt build. On GTK, use **File → Netplay Options → Chat Options**. If you are hosting TCP netplay on Windows or GTK, open it once the room is running. Enter the API base URL, the gateway's name, and the API account's token if configured. Enable Matterbridge and choose **Apply**. Use HTTPS for a remote API that requires a token.
+
+Use **Send Chat** in the Netplay menu or **File → Send Netplay Chat** on GTK. Every player in a hosted TCP room uses their usual game chat. Their messages reach the external channels under their player names, and replies appear in the game chat with a `[Matterbridge]` label. The URL and gateway are saved across restarts. The token stays in memory, and bridging must be enabled for each offline or hosted session.
 
 ## Non-Windows ports
 

@@ -143,6 +143,8 @@ int Snes9xConfig::load_defaults()
     netplay_max_frame_loss = 10;
     netplay_last_rom.clear();
     netplay_last_host.clear();
+    matterbridge_url = "http://127.0.0.1:4242";
+    matterbridge_gateway.clear();
     netplay_last_port = 6096;
     modal_dialogs = true;
     current_save_slot = 0;
@@ -320,6 +322,8 @@ int Snes9xConfig::save_config_file()
     outint("LastUsedPort", netplay_last_port);
     outstring("LastUsedROM", netplay_last_rom);
     outstring("LastUsedHost", netplay_last_host);
+    outstring("MatterbridgeUrl", matterbridge_url);
+    outstring("MatterbridgeGateway", matterbridge_gateway);
     outstring("Username", Settings.NetplayUsername);
 
     section = "Behavior";
@@ -559,6 +563,8 @@ int Snes9xConfig::load_config_file()
     inint("LastUsedPort", netplay_last_port);
     instr("LastUsedROM", netplay_last_rom);
     instr("LastUsedHost", netplay_last_host);
+    instr("MatterbridgeUrl", matterbridge_url);
+    instr("MatterbridgeGateway", matterbridge_gateway);
     std::string username = "Player";
     instr("Username", username);
     snprintf(Settings.NetplayUsername, sizeof(Settings.NetplayUsername), "%s", username.c_str());
