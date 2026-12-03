@@ -26,6 +26,8 @@ struct AVIFile
     bool compressing_video = false;
     int fps = 0;
     int scale = 0;
+    unsigned initial_video_frames = 0;
+    unsigned initial_audio_samples = 0;
     BITMAPINFO bitmap{};
     WAVEFORMATEX pcm{};
     COMPVARS compressor{};
@@ -38,20 +40,20 @@ void AVICreate(AVIFile **avi_out)
     *avi_out = new AVIFile;
 }
 
-void AVIClose(AVIFile **avi_out)
+bool AVIClose(AVIFile **avi_out)
 {
     auto *avi = *avi_out;
     if (!avi)
-        return;
-    if (avi->valid && avi->audio)
-        avi->audio->finish(avi->writer);
-    avi->writer.close();
+        return true;
+    const bool complete_audio = !avi->valid || !avi->audio || avi->audio->finish(avi->writer);
+    const bool closed = avi->writer.close();
     if (avi->compressing_video)
         ICSeqCompressFrameEnd(&avi->compressor);
     if (avi->compressor_selected)
         ICCompressorFree(&avi->compressor);
     delete avi;
     *avi_out = nullptr;
+    return complete_audio && closed;
 }
 
 void AVISetFramerate(int fps, int scale, AVIFile *avi)
@@ -72,7 +74,8 @@ void AVISetSoundFormat(const WAVEFORMATEX *pcm, AVIFile *avi)
     avi->sound_added = true;
 }
 
-AviBeginResult AVIBegin(const TCHAR *filename, AVIFile *avi, HWND parent)
+AviBeginResult AVIBegin(const TCHAR *filename, AVIFile *avi, HWND parent,
+                        bool compensate_mp3_delay, bool compensate_all_delays)
 {
     if (!avi->video_added || avi->fps <= 0 || avi->scale <= 0)
         return AVI_BEGIN_FAILED;
@@ -111,9 +114,19 @@ AviBeginResult AVIBegin(const TCHAR *filename, AVIFile *avi, HWND parent)
     if (avi->sound_added)
     {
         avi->audio = std::make_unique<AviAcmEncoder>();
-        const auto choice = avi->audio->choose(avi->pcm, parent);
+        const auto choice = avi->audio->choose(avi->pcm, parent, compensate_mp3_delay, compensate_all_delays);
         if (choice != MMSYSERR_NOERROR)
             return choice == ACMERR_CANCELED ? AVI_BEGIN_CANCELLED : AVI_BEGIN_FAILED;
+        const auto delay = avi->audio->delay_samples();
+        if (delay)
+        {
+            // AVI places video on whole-frame boundaries. Hold the first picture and add
+            // only the remaining delay as silence, preserving the opening audio samples.
+            const auto audio_clock = std::uint64_t(avi->pcm.nSamplesPerSec) * avi->scale;
+            avi->initial_video_frames = static_cast<unsigned>((std::uint64_t(delay) * avi->fps + audio_clock - 1) /
+                                                              audio_clock);
+            avi->initial_audio_samples = static_cast<unsigned>(avi->initial_video_frames * audio_clock / avi->fps - delay);
+        }
     }
 
     avi->valid = avi->writer.open(_tfopen(filename, TEXT("wb")), avi->bitmap.bmiHeader.biWidth,
@@ -142,15 +155,26 @@ void AVIAddVideoFrame(void *bitmap, AVIFile *avi)
 {
     if (!avi->valid)
         return;
-    if (avi->compressing_video)
+    if (avi->initial_audio_samples)
     {
-        LONG size = 0;
-        BOOL keyframe = FALSE;
-        const auto *bytes = ICSeqCompressFrame(&avi->compressor, 0, bitmap, &keyframe, &size);
-        avi->valid = bytes && size >= 0 && avi->writer.video(bytes, size, size > 0 && keyframe != FALSE);
+        const std::vector<BYTE> silence(std::size_t(avi->initial_audio_samples) * avi->pcm.nBlockAlign);
+        avi->valid = avi->audio->append(silence.data(), silence.size(), avi->writer);
+        avi->initial_audio_samples = 0;
     }
-    else
-        avi->valid = avi->writer.video(bitmap, avi->bitmap.bmiHeader.biSizeImage);
+    const unsigned copies = avi->initial_video_frames + 1;
+    avi->initial_video_frames = 0;
+    for (unsigned i = 0; i < copies && avi->valid; ++i)
+    {
+        if (avi->compressing_video)
+        {
+            LONG size = 0;
+            BOOL keyframe = FALSE;
+            const auto *bytes = ICSeqCompressFrame(&avi->compressor, 0, bitmap, &keyframe, &size);
+            avi->valid = bytes && size >= 0 && avi->writer.video(bytes, size, size > 0 && keyframe != FALSE);
+        }
+        else
+            avi->valid = avi->writer.video(bitmap, avi->bitmap.bmiHeader.biSizeImage);
+    }
 }
 
 void AVIAddSoundSamples(void *pcm, int frames, AVIFile *avi)

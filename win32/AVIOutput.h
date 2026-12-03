@@ -25,7 +25,8 @@ void AVISetVideoFormat(const BITMAPINFOHEADER* bitmap_format, struct AVIFile* av
 void AVISetSoundFormat(const WAVEFORMATEX* wave_format, struct AVIFile* avi_out);
 
 enum AviBeginResult { AVI_BEGIN_FAILED, AVI_BEGIN_CANCELLED, AVI_BEGIN_STARTED };
-enum AviBeginResult AVIBegin(const TCHAR* filename, struct AVIFile* avi_out, HWND parent);
+enum AviBeginResult AVIBegin(const TCHAR* filename, struct AVIFile* avi_out, HWND parent,
+                             bool compensate_mp3_delay, bool compensate_all_delays);
 
 // get the format in use from an already existing avi output object
 // returns 1 if successful, 0 otherwise
@@ -38,7 +39,7 @@ void AVIAddVideoFrame(void* bitmap_data, struct AVIFile* avi_out);
 void AVIAddSoundSamples(void* sound_data, const int num_samples, struct AVIFile* avi_out);
 
 // when done writing, close and delete the object with this
-void AVIClose(struct AVIFile** avi_out);
+bool AVIClose(struct AVIFile** avi_out);
 
 #ifdef __cplusplus
 }

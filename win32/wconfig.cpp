@@ -1476,6 +1476,10 @@ void WinRegisterConfigItems() {
            "true to ask to add entries to registry for file type associations");
   AddBoolC("AVIHiRes", GUI.AVIHiRes, false,
            "true to record AVI in Hi-Res scale");
+  AddBoolC("AVICompensateMP3Delay", GUI.AVICompensateMP3Delay, true,
+           "align MP3 audio with AVI video by compensating for codec delay");
+  AddBoolC("AVICompensateAllCodecDelays", GUI.AVICompensateAllCodecDelays, true,
+           "compensate for measurable delay in any ACM codec, including MP3");
   AddBoolC("ConfirmSaveLoad", GUI.ConfirmSaveLoad, false,
            "true to ask for confirmation when saving/loading");
   //	AddUIntC("Language", GUI.Language, 0, "0=English, 1=Nederlands"); // NYI

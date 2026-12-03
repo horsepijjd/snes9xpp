@@ -1789,27 +1789,31 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       break;
     case ID_FILE_WRITE_AVI: {
       RestoreGUIDisplay(); // exit DirectX
-      OPENFILENAME ofn;
-      TCHAR szFileName[MAX_PATH];
-      TCHAR szPathName[MAX_PATH];
+      OPENFILENAME ofn{};
+      TCHAR szFileName[32768]{};
+      TCHAR szPathName[MAX_PATH]{};
       SetCurrentDirectory(S9xGetDirectoryT(DEFAULT_DIR));
-      _tfullpath(szPathName, GUI.MovieDir, MAX_PATH);
-      _tmkdir(szPathName);
+      if (GUI.MovieDir[0] && _tfullpath(szPathName, GUI.MovieDir, MAX_PATH)) {
+        _tmkdir(szPathName);
+        if (PathIsDirectory(szPathName))
+          ofn.lpstrInitialDir = szPathName;
+      }
 
-      szFileName[0] = TEXT('\0');
-
-      memset((LPVOID)&ofn, 0, sizeof(OPENFILENAME));
       ofn.lStructSize = sizeof(OPENFILENAME);
       ofn.hwndOwner = GUI.hWnd;
       ofn.lpstrFilter = FILE_INFO_AVI_FILE_TYPE TEXT("\0*.avi\0")
           FILE_INFO_ANY_FILE_TYPE TEXT("\0*.*\0\0");
       ofn.lpstrFile = szFileName;
       ofn.lpstrDefExt = TEXT("avi");
-      ofn.nMaxFile = MAX_PATH;
-      ofn.Flags = OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT;
-      ofn.lpstrInitialDir = szPathName;
+      ofn.nMaxFile = sizeof(szFileName) / sizeof(szFileName[0]);
+      ofn.Flags = OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
       if (GetSaveFileName(&ofn)) {
         DoAVIOpen(szFileName);
+      } else if (const auto error = CommDlgExtendedError()) {
+        const TCHAR *message = error == FNERR_INVALIDFILENAME ? TEXT("The AVI filename is invalid.") :
+                               error == FNERR_BUFFERTOOSMALL ? TEXT("The AVI path is too long.") :
+                               TEXT("Unable to open the AVI save dialog.");
+        MessageBox(GUI.hWnd, message, TEXT("AVI Recording"), MB_OK | MB_ICONERROR);
       }
       RestoreSNESDisplay(); // re-enter after dialog
     } break;

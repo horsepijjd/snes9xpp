@@ -1237,7 +1237,8 @@ void DoAVIOpen(const TCHAR* filename)
 		AVISetSoundFormat(&wfx, GUI.AVIOut);
 	}
 
-	const auto result = AVIBegin(filename, GUI.AVIOut, GUI.hWnd);
+	const auto result = AVIBegin(filename, GUI.AVIOut, GUI.hWnd, GUI.AVICompensateMP3Delay,
+	                             GUI.AVICompensateAllCodecDelays);
 	if(result != AVI_BEGIN_STARTED)
 	{
 		DoAVIClose(result == AVI_BEGIN_CANCELLED ? 0 : 2);
@@ -1261,7 +1262,7 @@ void DoAVIClose(int reason)
 		return;
 	}
 
-	AVIClose(&GUI.AVIOut);
+	const bool closed = AVIClose(&GUI.AVIOut);
 	GUI.AVIOut = NULL;
 
 	delete [] avi_buffer;
@@ -1285,7 +1286,8 @@ void DoAVIClose(int reason)
 		S9xMessage(S9X_INFO, S9X_AVI_INFO, AVI_CREATION_FAILED);
 		break;
 	default:
-		// print nothing
+		if (!closed)
+			S9xMessage(S9X_ERROR, S9X_AVI_INFO, "Failed to finalize AVI recording.");
 		break;
 	}
 }

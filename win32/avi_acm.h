@@ -13,18 +13,25 @@ class AviAcmEncoder
 {
 public:
     ~AviAcmEncoder();
-    MMRESULT choose(const WAVEFORMATEX &pcm, HWND parent);
+    MMRESULT choose(const WAVEFORMATEX &pcm, HWND parent, bool compensate_mp3_delay, bool compensate_all_delays);
     bool append(const void *pcm, std::size_t size, AviWriter &writer);
     bool finish(AviWriter &writer);
     const AviStream &format() const { return output; }
+    unsigned delay_samples() const { return codec_delay; }
 
 private:
-    bool open(const WAVEFORMATEX &pcm, WAVEFORMATEX &selected);
+    bool open(const WAVEFORMATEX &pcm, WAVEFORMATEX &selected, bool compensate_delay);
     bool convert(AviWriter &writer, bool end);
+    bool write_encoded(AviWriter &writer, DWORD size);
     HACMSTREAM stream = nullptr;
     AviStream output;
+    unsigned codec_delay = 0;
+    unsigned pcm_sample_size = 0;
     std::size_t input_block = 0;
+    std::size_t minimum_input = 0;
+    WORD format_tag = 0;
     bool started = false;
     std::vector<BYTE> pending;
     std::vector<BYTE> compressed;
+    std::vector<BYTE> encoded;
 };

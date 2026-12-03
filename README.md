@@ -53,8 +53,16 @@ in a matching `.chat` file.
 
 Recordings and exports use OpenDML to keep long captures in a single AVI file.
 Windows prompts for the video codec and opens the system ACM audio codec
-selector for recordings with sound. Choose PCM for uncompressed audio, or
-choose a supported fixed-block format such as IMA ADPCM or Microsoft ADPCM.
+selector for recordings with sound. Choose PCM for uncompressed audio or
+an installed ACM encoder that accepts the recording's sample rate and channel count.
+MP3 and AC-3 availability depends on which encoders are installed for the
+32-bit or 64-bit application.
+AVI recording compensates for measurable delay in any selected ACM codec by
+default. It briefly holds the first video frame to align the picture with the
+encoded audio. To limit compensation to MP3, set
+`AVICompensateAllCodecDelays = false` in the `[Settings\Win]` section of
+`snes9x.conf`. To turn compensation off entirely, also set
+`AVICompensateMP3Delay = false`.
 GTK, Qt, and macOS let you toggle lossless PNG video and IMA ADPCM audio
 independently when exporting an SMV. Turn either option off to use raw video
 or PCM audio. On Unix/X11, add `-avi-raw-video` or `-avi-pcm-audio` to the

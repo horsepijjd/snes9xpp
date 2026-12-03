@@ -167,7 +167,7 @@ bool AviWriter::open(FILE *output, int width, int height, const AviStream &video
         return false;
     if (!video.rate || !video.scale || video.format.empty() || width < 1 || height < 1 ||
         width > 32767 || height > 32767 ||
-        (audio && (!audio->scale || !audio->rate || !audio->sample_size || audio->format.empty())))
+        (audio && (!audio->scale || !audio->rate || audio->format.empty())))
     {
         std::fclose(file);
         file = nullptr;

@@ -162,6 +162,8 @@ struct sGUI {
     RenderFilter ScaleHiRes;
 	bool BlendHiRes;
 	bool AVIHiRes;
+	bool AVICompensateMP3Delay;
+	bool AVICompensateAllCodecDelays;
     bool DoubleBuffered;
     bool FullScreen;
 	bool FullscreenOnOpen;
