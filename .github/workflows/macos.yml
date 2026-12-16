@@ -4,11 +4,14 @@ on:
   push:
     branches: [master, codex/netplay-03]
     tags: ['0.*']
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   desktop:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4

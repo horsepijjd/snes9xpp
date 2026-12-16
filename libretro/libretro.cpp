@@ -1912,7 +1912,7 @@ void retro_run()
     else if (kaillera_editing)
     {
         const auto start = kaillera_text.size() > 28 ? kaillera_text.size() - 28 : 0;
-        S9xSetInfoStringChat(("Kaillera > " + kaillera_text.substr(start)).c_str());
+        S9xSetInfoStringChat(("Netplay > " + kaillera_text.substr(start)).c_str());
     }
 #endif
     report_buttons();

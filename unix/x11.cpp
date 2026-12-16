@@ -1617,7 +1617,7 @@ static bool handle_chat_key(XKeyEvent &event)
         {
             editing = true;
             text.clear();
-            S9xSetInfoStringChat("Kaillera /help > ");
+            S9xSetInfoStringChat("Netplay /net or /help > ");
             return true;
         }
         return false;

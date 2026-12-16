@@ -9,6 +9,9 @@
 #ifdef NATIVE_KAILLERA
 #include "kaillera/native.h"
 #endif
+#ifdef S9X_DESKTOP_NETPLAY
+#include "net/desktop.h"
+#endif
 #include "ppu.h"
 #include "memmap.h"
 #include "dma.h"
@@ -1135,9 +1138,6 @@ void S9xMessageFromResult(int result, const char* base)
     }
 }
 
-#ifdef S9X_DESKTOP_NETPLAY
-#include "net/desktop.h"
-#endif
 bool8 S9xUnfreezeGame (const char *filename)
 {
 #ifdef S9X_DESKTOP_NETPLAY

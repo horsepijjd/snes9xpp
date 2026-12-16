@@ -57,6 +57,7 @@ jobs:
           python3 win32/generate_kaillera_game_names.py --check
           cmake --build build/net-libretro --parallel 3 --target net_test
           build/net-libretro/net_test
+          python3 tests/test_native_libretro.py artifacts/*_libretro.so
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.port }}-x86_64

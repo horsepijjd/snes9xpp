@@ -1948,7 +1948,7 @@ int main (int argc, char **argv)
 
 	S9xGraphicsMode();
 
-	sprintf(String, "\"%s\" %s: %s", Memory.ROMName, TITLE, VERSION);
+	sprintf(String, "\"%s\" Snes9x++ 0.3 (core %s)", Memory.ROMName, VERSION);
 	S9xSetTitle(String);
 
 #ifdef JOYSTICK_SUPPORT

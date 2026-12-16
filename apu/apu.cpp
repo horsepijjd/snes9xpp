@@ -10,6 +10,9 @@
 #ifdef MOVIE_AVI_SUPPORT
 #include "../common/movie_avi.h"
 #endif
+#ifdef S9X_DESKTOP_NETPLAY
+#include "../net/desktop.h"
+#endif
 #include "apu.h"
 #include "../msu1.h"
 #include "../snapshot.h"
@@ -119,9 +122,6 @@ int S9xGetSampleCount(void)
     return avail;
 }
 
-#ifdef S9X_DESKTOP_NETPLAY
-#include "../net/desktop.h"
-#endif
 void S9xLandSamples(void)
 {
 #if defined(SNES9XPP_HAVE_WOLFSSL) || defined(S9X_DESKTOP_NETPLAY)
