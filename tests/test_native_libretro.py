@@ -59,7 +59,9 @@ def peer(path, home, control):
     core.retro_load_game.restype = c.c_bool
     rom = c.create_string_buffer(bytes(cartridge()))
     game = Game(b"fixture.sfc", c.addressof(rom), len(rom)-1, None)
-    assert keyboard and core.retro_load_game(c.byref(game))
+    assert keyboard
+    loaded = core.retro_load_game(c.byref(game))
+    assert loaded
     assert core.retro_get_memory_size(0) > 0
     control.send("ready")
     try:
@@ -102,7 +104,13 @@ def run(core):
             child.close()
             peers.append(proc)
             clients.append(conn)
-            assert conn.poll(20) and conn.recv() == "ready"
+            if not conn.poll(20):
+                raise TimeoutError(f"Peer {i} did not load the cartridge")
+            try:
+                assert conn.recv() == "ready"
+            except EOFError as exc:
+                proc.join(2)
+                raise RuntimeError(f"Peer {i} exited during startup ({proc.exitcode})") from exc
             conn.send("host" if i == 0 else "join 127.0.0.1")
 
         def state(i):

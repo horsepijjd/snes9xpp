@@ -90,6 +90,10 @@ if(USE_SLANG)
     set(SPIRV_CROSS_EXCEPTIONS_TO_ASSERTIONS CACHE BOOL ON)
     set(BUILD_TESTING CACHE BOOL OFF)
     add_subdirectory("../external/glslang" "glslang" EXCLUDE_FROM_ALL)
+    # The pinned glslang uses uint32_t without including its definition.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+        target_compile_options(SPIRV PRIVATE -include cstdint)
+    endif()
     add_subdirectory("../external/SPIRV-Cross" "SPIRV-Cross" EXCLUDE_FROM_ALL)
     list(APPEND LIBS glslang
                      OGLCompiler

@@ -1163,8 +1163,9 @@ bool retro_load_game(const struct retro_game_info *game)
             rom_loaded = Memory.LoadMultiCartMem((const uint8_t*)game->data, game->size, 0, 0, biosrom, 0x40000);
         }
 
-        else
-        if ((is_bsx((uint8 *) game->data + 0x7fc0)==1) | (is_bsx((uint8 *) game->data + 0xffc0)==1)) {
+        // A 32 KiB LoROM has no HiROM header to inspect.
+        else if ((game->size >= 0x8000 && is_bsx((uint8 *)game->data + 0x7fc0) == 1) ||
+                 (game->size >= 0x10000 && is_bsx((uint8 *)game->data + 0xffc0) == 1)) {
             if ((rom_loaded = LoadBIOS(biosrom,"BS-X.bin",0x100000)))
             rom_loaded = Memory.LoadMultiCartMem(biosrom, 0x100000, (const uint8_t*)game->data, game->size, 0, 0);
         }

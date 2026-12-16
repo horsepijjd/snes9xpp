@@ -3,7 +3,6 @@ on:
   workflow_dispatch:
   push:
     branches: [master, codex/netplay-03]
-    tags: ['0.*']
 permissions:
   contents: read
 jobs:
@@ -18,16 +17,27 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch pinned dependencies
         run: |
-          git submodule update --init third_party/wolfssl
+          git submodule update --init --depth 1 third_party/wolfssl
           if [[ "$PORT" == gtk || "$PORT" == qt ]]; then
-            git submodule update --init external/glslang external/SPIRV-Cross external/vulkan-headers external/cubeb
+            git submodule update --init --depth 1 --jobs 4 external/glslang external/SPIRV-Cross external/vulkan-headers external/cubeb
           fi
         env:
           PORT: ${{ matrix.port }}
       - name: Install compiler and frontend dependencies
+        env:
+          PORT: ${{ matrix.port }}
         run: |
+          packages=(ninja-build libcurl4-openssl-dev zlib1g-dev)
+          if [[ "$PORT" != libretro ]]; then
+            packages+=(libminizip-dev libpng-dev libasound2-dev libxinerama-dev libxv-dev libxrandr-dev)
+          fi
+          if [[ "$PORT" == gtk || "$PORT" == qt ]]; then
+            packages+=(gettext libpulse-dev libsdl2-dev libwayland-dev libegl-dev libgl-dev libxkbcommon-dev)
+          fi
+          if [[ "$PORT" == gtk ]]; then packages+=(portaudio19-dev libgtkmm-3.0-dev); fi
+          if [[ "$PORT" == qt ]]; then packages+=(qt6-base-private-dev qt6-base-dev); fi
           sudo apt-get update -qq
-          sudo apt-get install -y ninja-build gettext libcurl4-openssl-dev libminizip-dev zlib1g-dev libpng-dev libasound2-dev libxinerama-dev libxv-dev libxrandr-dev libpulse-dev portaudio19-dev libgtkmm-3.0-dev libsdl2-dev libwayland-dev libegl-dev libgl-dev qt6-base-private-dev qt6-base-dev libxkbcommon-dev
+          sudo apt-get install -y --no-install-recommends "${packages[@]}"
       - name: Compile
         env:
           PORT: ${{ matrix.port }}

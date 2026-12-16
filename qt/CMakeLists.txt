@@ -244,6 +244,10 @@ list(APPEND INCLUDES "../external/cubeb/include")
 
 set(BUILD_TESTING CACHE BOOL OFF)
 add_subdirectory("../external/glslang" "glslang" EXCLUDE_FROM_ALL)
+# The pinned glslang uses uint32_t without including its definition.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+    target_compile_options(SPIRV PRIVATE -include cstdint)
+endif()
 list(APPEND LIBS
     glslang
     OGLCompiler
