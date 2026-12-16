@@ -244,6 +244,7 @@
 		30F72BEA29CF588B000235A8 /* S9xOpenMultipleViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 30F72BE829CF588B000235A8 /* S9xOpenMultipleViewController.xib */; };
 		B71D5F8D1B3C453900030001 /* chat.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020001 /* chat.cpp */; };
 		B71D5F8D1B3C45390003001D /* matterbridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C45390002001D /* matterbridge.cpp */; };
+		C71D5F8D1B3C453900030002 /* desktop.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C71D5F8D1B3C453900020002 /* desktop.cpp */; };
 		B71D5F8D1B3C453900030002 /* native.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020002 /* native.cpp */; };
 		B71D5F8D1B3C453900030003 /* k_socket.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020003 /* k_socket.cpp */; };
 		B71D5F8D1B3C453900030004 /* kaillera_core.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020004 /* kaillera_core.cpp */; };
@@ -590,6 +591,7 @@
 		F5FC76BD03873BBF01A80002 /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = /System/Library/Frameworks/IOKit.framework; sourceTree = "<absolute>"; };
 		B71D5F8D1B3C453900020001 /* chat.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = chat.cpp; path = chat.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C45390002001D /* matterbridge.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = matterbridge.cpp; sourceTree = "<group>"; };
+		C71D5F8D1B3C453900020002 /* desktop.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = desktop.cpp; path = net/desktop.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C453900020002 /* native.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = native.cpp; path = kaillera/native.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C453900020003 /* k_socket.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = k_socket.cpp; path = n02/common/k_socket.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C453900020004 /* kaillera_core.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = kaillera_core.cpp; path = n02/kcore/kaillera_core.cpp; sourceTree = "<group>"; };
@@ -987,6 +989,7 @@
 				B71D5F8D1B3C453900020005 /* netplay.cpp */,
 				B71D5F8D1B3C453900020004 /* kaillera_core.cpp */,
 				B71D5F8D1B3C453900020003 /* k_socket.cpp */,
+				C71D5F8D1B3C453900020002 /* desktop.cpp */,
 				B71D5F8D1B3C453900020002 /* native.cpp */,
 				B71D5F8D1B3C453900020001 /* chat.cpp */,
 				B71D5F8D1B3C45390002001D /* matterbridge.cpp */,
@@ -1434,6 +1437,7 @@
 				B71D5F8D1B3C453900030005 /* netplay.cpp in Sources */,
 				B71D5F8D1B3C453900030004 /* kaillera_core.cpp in Sources */,
 				B71D5F8D1B3C453900030003 /* k_socket.cpp in Sources */,
+				C71D5F8D1B3C453900030002 /* desktop.cpp in Sources */,
 				B71D5F8D1B3C453900030002 /* native.cpp in Sources */,
 				B71D5F8D1B3C453900030001 /* chat.cpp in Sources */,
 				B71D5F8D1B3C45390003001D /* matterbridge.cpp in Sources */,
@@ -1563,7 +1567,7 @@
 				INFOPLIST_FILE = Snes9x/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 10.12;
-				MARKETING_VERSION = 1.63;
+				MARKETING_VERSION = 0.3;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.snes9x.macos.snes9x;
@@ -1610,7 +1614,7 @@
 				INFOPLIST_FILE = Snes9x/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 10.12;
-				MARKETING_VERSION = 1.63;
+				MARKETING_VERSION = 0.3;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.snes9x.macos.snes9x;
@@ -1650,6 +1654,7 @@
 				FRAMEWORK_VERSION = A;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
+				OTHER_LDFLAGS = ("$(inherited)", "$(PROJECT_DIR)/../build/net-macos/libs9net.a", "$(PROJECT_DIR)/../build/net-macos/wolf/libwolfssl.a", "-framework", Security, "-framework", CoreFoundation);
 				GCC_PREFIX_HEADER = "mac-global_prefix.h";
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
@@ -1705,6 +1710,7 @@
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_OPTIMIZATION_LEVEL = 0;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
+				OTHER_LDFLAGS = ("$(inherited)", "$(PROJECT_DIR)/../build/net-macos/libs9net.a", "$(PROJECT_DIR)/../build/net-macos/wolf/libwolfssl.a", "-framework", Security, "-framework", CoreFoundation);
 				GCC_PREFIX_HEADER = "mac-global_prefix.h";
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"DEBUG=1",

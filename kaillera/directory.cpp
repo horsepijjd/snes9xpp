@@ -123,7 +123,7 @@ KailleraDirectory S9xKailleraFetchDirectory(bool waiting_games)
     curl_easy_setopt(handle, CURLOPT_URL, waiting_games
         ? "https://kaillerareborn.2manygames.fr/game_list.php"
         : "https://kaillerareborn.2manygames.fr/server_list.php");
-    curl_easy_setopt(handle, CURLOPT_USERAGENT, "Snes9x++/0.2");
+    curl_easy_setopt(handle, CURLOPT_USERAGENT, "Snes9x++/0.3");
     curl_easy_setopt(handle, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT_MS, 3000L);
     curl_easy_setopt(handle, CURLOPT_TIMEOUT_MS, 6000L);

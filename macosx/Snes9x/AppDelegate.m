@@ -29,6 +29,8 @@ NSWindowFrameAutosaveName const kMainWindowIdentifier = @"s9xMainWindow";
 NSWindowFrameAutosaveName const kCheatsWindowIdentifier = @"s9xCheatsWindow";
 NSWindowFrameAutosaveName const kCheatFinderWindowIdentifier = @"s9xCheatFinderWindow";
 
+extern void S9xDesktopNetplay(NSString *command);
+
 @interface AppDelegate () <S9xCheatFinderDelegate>
 @property (nonatomic, strong) S9xKailleraWindow *kailleraWindow;
 @property (nonatomic, copy) NSString *matterbridgeToken;
@@ -85,6 +87,13 @@ NSWindowFrameAutosaveName const kCheatFinderWindowIdentifier = @"s9xCheatFinderW
     item.submenu = menu;
     [NSApp.mainMenu addItem:item];
 
+    for (NSString *command in @[@"Connect to Server...", @"Disconnect from Server", @"Act as Server",
+                                @"Waiting Games...", @"Start Game", @"Session...", @"Options..."])
+    {
+        NSMenuItem *entry = [menu addItemWithTitle:command action:@selector(desktopNetplay:) keyEquivalent:@""];
+        entry.target = self;
+    }
+    [menu addItem:NSMenuItem.separatorItem];
     NSArray *commands = @[
         @[@"Connect to TCP Netplay…", NSStringFromSelector(@selector(connectTCPNetplay:)), @""],
         @[@"Kaillera Client…", NSStringFromSelector(@selector(connectKaillera:)), @""],
@@ -125,6 +134,11 @@ NSWindowFrameAutosaveName const kCheatFinderWindowIdentifier = @"s9xCheatFinderW
     saveROM.target = self;
     NSMenuItem *exportMovie = [file addItemWithTitle:@"Export SMV to AVI…" action:@selector(exportMovieToAVI:) keyEquivalent:@""];
     exportMovie.target = self;
+}
+
+- (void)desktopNetplay:(NSMenuItem *)item
+{
+    S9xDesktopNetplay(item.title);
 }
 
 - (void)toggleMovieChatPreference:(NSMenuItem *)item

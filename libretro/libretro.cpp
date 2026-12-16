@@ -815,11 +815,11 @@ void retro_get_system_info(struct retro_system_info *info)
 {
     memset(info,0,sizeof(retro_system_info));
 
-    info->library_name = "Snes9x";
+    info->library_name = "Snes9x++";
 #ifndef GIT_VERSION
 #define GIT_VERSION ""
 #endif
-    info->library_version = VERSION GIT_VERSION;
+    info->library_version = "0.3 (core " VERSION ")" GIT_VERSION;
     info->valid_extensions = "smc|sfc|swc|fig|bs";
     info->need_fullpath = false;
     info->block_extract = false;
@@ -1202,6 +1202,7 @@ bool retro_load_game(const struct retro_game_info *game)
 
 #ifdef NATIVE_KAILLERA
     Settings.StopEmulation = !rom_loaded;
+    if (rom_loaded) Settings.BlockSRAMSave = false;
 #endif
     return rom_loaded;
 }
@@ -1337,6 +1338,7 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info *i
 
 #ifdef NATIVE_KAILLERA
     Settings.StopEmulation = !rom_loaded;
+    if (rom_loaded) Settings.BlockSRAMSave = false;
 #endif
     return rom_loaded;
 }
@@ -1939,6 +1941,9 @@ unsigned retro_get_region()
 
 void* retro_get_memory_data(unsigned type)
 {
+#ifdef NATIVE_KAILLERA
+    if (Settings.BlockSRAMSave && (type & 0xff) == RETRO_MEMORY_SAVE_RAM) return nullptr;
+#endif
     void* data;
 
     switch(type)
@@ -1972,6 +1977,9 @@ void* retro_get_memory_data(unsigned type)
 
 size_t retro_get_memory_size(unsigned type)
 {
+#ifdef NATIVE_KAILLERA
+    if (Settings.BlockSRAMSave && (type & 0xff) == RETRO_MEMORY_SAVE_RAM) return 0;
+#endif
     size_t size;
 
     switch(type) {
@@ -2026,6 +2034,9 @@ bool retro_serialize(void *data, size_t size)
 
 bool retro_unserialize(const void* data, size_t size)
 {
+#ifdef NATIVE_KAILLERA
+    if (S9xKailleraIsActive()) return false;
+#endif
     int result = -1;
     bool okay = false;
     okay = environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &result);

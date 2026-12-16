@@ -1135,8 +1135,14 @@ void S9xMessageFromResult(int result, const char* base)
     }
 }
 
+#ifdef S9X_DESKTOP_NETPLAY
+#include "net/desktop.h"
+#endif
 bool8 S9xUnfreezeGame (const char *filename)
 {
+#ifdef S9X_DESKTOP_NETPLAY
+    if (s9desktop::active()) return s9desktop::loadSlot(filename);
+#endif
 #ifdef NATIVE_KAILLERA
     if (!S9xKailleraCanLoadState())
         return FALSE;

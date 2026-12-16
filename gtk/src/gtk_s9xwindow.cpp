@@ -48,10 +48,95 @@
 #include "kaillera/directory.h"
 
 #include "gtk_kaillera.h"
+#include "net/desktop.h"
+
+static void netplay_options(Gtk::Window &parent)
+{
+    Gtk::Dialog dialog("Netplay Options",parent,true);
+    dialog.add_button("_Cancel", Gtk::RESPONSE_CANCEL);
+    dialog.add_button("_OK", Gtk::RESPONSE_OK);
+    Gtk::Grid grid;
+    grid.set_border_width(12);
+    grid.set_column_spacing(10);
+    grid.set_row_spacing(5);
+    auto fields = s9desktop::options();
+    std::vector<std::function<std::string()>> read;
+    int n = 0;
+    for (const auto &field : fields)
+    {
+        int x = (n / 10) * 2, y = n % 10;
+        ++n;
+        auto *label = Gtk::manage(new Gtk::Label(field.label));
+        label->set_halign(Gtk::ALIGN_END);
+        grid.attach(*label,x,y);
+        if (field.choices.empty())
+        {
+            auto *item = Gtk::manage(new Gtk::Entry());
+            item->set_text(field.value);
+            item->set_width_chars(16);
+            grid.attach(*item,x+1,y);
+            read.emplace_back([item] { return item->get_text().raw(); });
+        }
+        else
+        {
+            auto *item = Gtk::manage(new Gtk::ComboBoxText());
+            for (const auto &value : field.choices) item->append(value);
+            item->set_active_text(field.value);
+            grid.attach(*item,x+1,y);
+            read.emplace_back([item] { return item->get_active_text().raw(); });
+        }
+    }
+    dialog.get_content_area()->pack_start(grid);
+    dialog.show_all();
+    while (dialog.run()==Gtk::RESPONSE_OK)
+    {
+        for (size_t i=0; i<fields.size(); ++i) fields[i].value = read[i]();
+        auto error = s9desktop::configure(fields);
+        if (error.empty()) break;
+        Gtk::MessageDialog(parent,error,false,Gtk::MESSAGE_WARNING).run();
+    }
+}
+
+static void netplay_join(Gtk::Window &parent, bool directory)
+{
+    Gtk::Dialog dialog(directory ? "Waiting Games" : "Connect to Server",parent,true);
+    dialog.add_button("_Cancel",Gtk::RESPONSE_CANCEL);
+    dialog.add_button("_Connect",Gtk::RESPONSE_OK);
+    dialog.set_default_response(Gtk::RESPONSE_OK);
+    auto *area = dialog.get_content_area();
+    area->set_border_width(12);
+    Gtk::Entry address;
+    Gtk::ComboBoxText list;
+    std::vector<snes9xpp::net::ListedGame> games;
+    if (directory)
+    {
+        auto error = s9desktop::waiting(games);
+        if (!error.empty())
+        {
+            Gtk::MessageDialog(parent,error).run();
+            return;
+        }
+        for (const auto &game : games) list.append(s9desktop::describe(game));
+        list.set_active(0);
+        area->pack_start(list);
+    }
+    else
+    {
+        address.set_placeholder_text("Server address or host:port");
+        address.set_width_chars(36);
+        address.set_activates_default(true);
+        area->pack_start(address);
+    }
+    dialog.show_all();
+    if (dialog.run() != Gtk::RESPONSE_OK) return;
+    if (!directory) s9desktop::submit("join "+address.get_text().raw());
+    else if (list.get_active_row_number() >= 0) s9desktop::join(games[list.get_active_row_number()]);
+}
+
 
 static void send_netplay_chat(Gtk::Window &parent)
 {
-    if (!S9xKailleraConnected() && !NetPlay.ChatActive &&
+    if (!s9desktop::active() && !S9xKailleraConnected() && !NetPlay.ChatActive &&
         (Settings.StopEmulation || !S9xMatterbridgeEnabled(MatterbridgeMode::Offline)))
         return;
 
@@ -67,7 +152,7 @@ static void send_netplay_chat(Gtk::Window &parent)
     if (dialog.run() != Gtk::RESPONSE_OK)
         return;
 
-    if (S9xKailleraConnected())
+    if (s9desktop::active() || S9xKailleraConnected())
         S9xKailleraSendChat(text.get_text().raw());
     else if (NetPlay.Connected)
         S9xNPSendChat(text.get_text().c_str());
@@ -363,6 +448,26 @@ void Snes9xWindow::connect_signals()
         S9xNetplayDialogOpen();
     });
 
+    auto *net = Gtk::manage(new Gtk::MenuItem("Netplay"));
+    auto *menu = Gtk::manage(new Gtk::Menu());
+    net->set_submenu(*menu);
+    get_object<Gtk::MenuBar>("menubar")->append(*net);
+    auto add = [menu](const char *name, std::function<void()> action) {
+        auto *entry = Gtk::manage(new Gtk::MenuItem(name));
+        entry->signal_activate().connect(action);
+        menu->append(*entry);
+    };
+    add("Connect to Server...",[this] { netplay_join(*window.get(),false); });
+    add("Disconnect from Server",[] { s9desktop::submit("leave"); });
+    add("Act as Server",[] { s9desktop::submit("host"); });
+    add("Waiting Games...",[this] { netplay_join(*window.get(),true); });
+    add("Start Game",[] { s9desktop::submit("start"); });
+    add("Session...",[this] { Gtk::MessageDialog(*window.get(),s9desktop::status()).run(); });
+    add("Options...",[this] { netplay_options(*window.get()); });
+    add("Send Chat...",[this] { send_netplay_chat(*window.get()); });
+    net->show_all();
+    menu->show_all();
+    get_object<Gtk::MenuItem>("open_netplay_item")->set_label("Legacy TCP Options...");
     auto file_menu = get_object<Gtk::Menu>("file_menu_item_menu");
     auto *kaillera = Gtk::manage(new Gtk::MenuItem(_("Kaillera Client…")));
     kaillera->signal_activate().connect([this] { open_kaillera(*window.get()); });
@@ -1225,12 +1330,12 @@ void Snes9xWindow::configure_widgets()
     if (config->rom_loaded)
     {
         std::string title = S9xBasenameNoExt(Memory.ROMFilename);
-        title += " - Snes9x";
+        title += " - Snes9x++ 0.3 (core 1.63)";
         window->set_title(title);
     }
     else
     {
-        window->set_title("Snes9x");
+        window->set_title("Snes9x++ 0.3 (core 1.63)");
     }
 }
 

@@ -42,6 +42,8 @@
 #include "../netplay.h"
 #include "../apu/apu.h"
 #include "kaillera.h"
+#include "native_netplay.h"
+#include "rsrc/native_netplay_res.h"
 #include "../movie.h"
 #include "../chat.h"
 #include "../matterbridge.h"
@@ -659,7 +661,7 @@ void ChangeInputDevice(void) {
   default:
   case SNES_JOYPAD:
     S9xSetController(0, CTL_JOYPAD, 0, 0, 0, 0);
-    if (Joypad[1].Enabled)
+    if (Joypad[1].Enabled || NativeInGame())
       S9xSetController(1, CTL_JOYPAD, 1, 0, 0, 0);
     else
       S9xSetController(1, CTL_NONE, 0, 0, 0, 0);
@@ -1059,7 +1061,7 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam) {
       }
     }
 
-    if (wParam == CustomKeys.FrameAdvance.key &&
+    if (!NativeInGame() && wParam == CustomKeys.FrameAdvance.key &&
         modifiers == CustomKeys.FrameAdvance.modifiers) {
       static DWORD lastTime = 0;
       if ((timeGetTime() - lastTime) > 20) {
@@ -1304,7 +1306,7 @@ int HandleKeyMessage(WPARAM wParam, LPARAM lParam) {
         modifiers == CustomKeys.QuitS9X.modifiers) {
       PostMessage(GUI.hWnd, WM_CLOSE, (WPARAM)NULL, (LPARAM)(NULL));
     }
-    if (wParam == CustomKeys.Rewind.key &&
+    if (!NativeInGame() && wParam == CustomKeys.Rewind.key &&
         modifiers == CustomKeys.Rewind.modifiers) {
       if (!Settings.Rewinding && !Settings.UseZSNESFont)
         S9xMessage(S9X_INFO, 0,
@@ -1759,7 +1761,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         modifiers == CustomKeys.ScopePause.modifiers) {
       GUI.superscope_pause = 0;
     }
-    if (wParam == CustomKeys.Rewind.key &&
+    if (!NativeInGame() && wParam == CustomKeys.Rewind.key &&
         modifiers == CustomKeys.Rewind.modifiers) {
       Settings.Rewinding = false;
     }
@@ -1799,6 +1801,30 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 
   case WM_COMMAND: {
     int cmd_id = wParam & 0xffff;
+    if (NativeCommand((WORD)cmd_id))
+      return 0;
+    if (NativeActive()) {
+      switch (cmd_id) {
+      case ID_NETPLAY_KAILLERA_CLIENT:
+      case ID_LEGACY_SERVER:
+      case ID_LEGACY_CONNECT:
+      case ID_LEGACY_OPTIONS:
+      case ID_FILE_AUTOSAVE_SRAM:
+      case ID_FRAME_ADVANCE:
+      case ID_FILE_WRITE_AVI:
+      case ID_FILE_MOVIE_PLAY:
+      case ID_FILE_MOVIE_RECORD:
+      case ID_FILE_RESET:
+      case ID_FILE_LOAD_OOPS:
+      case ID_FILE_LOAD_FILE:
+      case ID_FILE_LOAD_PREVIEW:
+      case ID_CHEAT_ENTER:
+      case ID_CHEAT_SEARCH:
+      case ID_CHEAT_APPLY:
+        S9xSetInfoString("Leave Network Play first.");
+        return 0;
+      }
+    }
     if (cmd_id >= ID_FILE_SAVE0 &&
         cmd_id < ID_FILE_SAVE0 + NUM_SAVE_BANKS * SAVE_SLOTS_PER_BANK) {
       FreezeUnfreezeSlot(cmd_id - ID_FILE_SAVE0, TRUE);
@@ -1927,7 +1953,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       RestoreSNESDisplay(); // re-enter after dialog
     } break;
     case IDM_SNES_JOYPAD:
-      if (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected)) {
+      if (NativeInGame() || (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected))) {
         MessageBox(GUI.hWnd,
                    TEXT("That setting is locked while a movie is active."),
                    TEXT("Notice"), MB_OK | MB_ICONEXCLAMATION);
@@ -1936,7 +1962,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       WinTryChangeControllerOption(SNES_JOYPAD);
       break;
     case IDM_ENABLE_MULTITAP:
-      if (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected)) {
+      if (NativeInGame() || (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected))) {
         MessageBox(GUI.hWnd,
                    TEXT("That setting is locked while a movie is active."),
                    TEXT("Notice"), MB_OK | MB_ICONEXCLAMATION);
@@ -1945,7 +1971,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       WinTryChangeControllerOption(SNES_MULTIPLAYER5);
       break;
     case IDM_SCOPE_TOGGLE:
-      if (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected)) {
+      if (NativeInGame() || (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected))) {
         MessageBox(GUI.hWnd,
                    TEXT("That setting is locked while a movie is active."),
                    TEXT("Notice"), MB_OK | MB_ICONEXCLAMATION);
@@ -1954,7 +1980,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       WinTryChangeControllerOption(SNES_SUPERSCOPE);
       break;
     case IDM_JUSTIFIER:
-      if (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected)) {
+      if (NativeInGame() || (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected))) {
         MessageBox(GUI.hWnd,
                    TEXT("That setting is locked while a movie is active."),
                    TEXT("Notice"), MB_OK | MB_ICONEXCLAMATION);
@@ -1963,7 +1989,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       WinTryChangeControllerOption(SNES_JUSTIFIER);
       break;
     case IDM_MOUSE_TOGGLE:
-      if (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected)) {
+      if (NativeInGame() || (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected))) {
         MessageBox(GUI.hWnd,
                    TEXT("That setting is locked while a movie is active."),
                    TEXT("Notice"), MB_OK | MB_ICONEXCLAMATION);
@@ -1972,7 +1998,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       WinTryChangeControllerOption(SNES_MOUSE);
       break;
     case IDM_MOUSE_SWAPPED:
-      if (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected)) {
+      if (NativeInGame() || (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected))) {
         MessageBox(GUI.hWnd,
                    TEXT("That setting is locked while a movie is active."),
                    TEXT("Notice"), MB_OK | MB_ICONEXCLAMATION);
@@ -1981,7 +2007,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       WinTryChangeControllerOption(SNES_MOUSE_SWAPPED);
       break;
     case IDM_MULTITAP8:
-      if (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected)) {
+      if (NativeInGame() || (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected))) {
         MessageBox(GUI.hWnd,
                    TEXT("That setting is locked while a movie is active."),
                    TEXT("Notice"), MB_OK | MB_ICONEXCLAMATION);
@@ -1990,7 +2016,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       WinTryChangeControllerOption(SNES_MULTIPLAYER8);
       break;
     case IDM_JUSTIFIERS:
-      if (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected)) {
+      if (NativeInGame() || (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected))) {
         MessageBox(GUI.hWnd,
                    TEXT("That setting is locked while a movie is active."),
                    TEXT("Notice"), MB_OK | MB_ICONEXCLAMATION);
@@ -1999,7 +2025,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       WinTryChangeControllerOption(SNES_JUSTIFIER_2);
       break;
     case IDM_MACSRIFLE_TOGGLE:
-      if (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected)) {
+      if (NativeInGame() || (S9xMovieActive() && !(Settings.NetPlay && NetPlay.Connected))) {
         MessageBox(GUI.hWnd,
                    TEXT("That setting is locked while a movie is active."),
                    TEXT("Notice"), MB_OK | MB_ICONEXCLAMATION);
@@ -2184,7 +2210,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       break;
 
 #ifdef NETPLAY_SUPPORT
-    case ID_NETPLAY_SERVER:
+    case ID_LEGACY_SERVER:
       S9xRestoreWindowTitle();
       EnableServer(!Settings.NetPlayServer);
       if (Settings.NetPlayServer) {
@@ -2207,7 +2233,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         }
       }
       break;
-    case ID_NETPLAY_CONNECT:
+    case ID_LEGACY_CONNECT:
       RestoreGUIDisplay();
       if (1 <= DialogBoxParam(g_hInst, MAKEINTRESOURCE(IDD_NETCONNECT), hWnd,
                               DlgNetConnect, (LPARAM)&hostname))
@@ -2224,7 +2250,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 
       RestoreSNESDisplay();
       break;
-    case ID_NETPLAY_DISCONNECT:
+    case ID_LEGACY_DISCONNECT:
       if (Settings.NetPlay) {
         Settings.NetPlay = FALSE;
         S9xNPDisconnect();
@@ -2234,7 +2260,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         S9xNPStopServer();
       }
       break;
-    case ID_NETPLAY_OPTIONS: {
+    case ID_LEGACY_OPTIONS: {
       bool8 old_netplay_server = Settings.NetPlayServer;
       RestoreGUIDisplay();
       if (1 <= DialogBox(g_hInst, MAKEINTRESOURCE(IDD_NPOPTIONS), hWnd,
@@ -2672,6 +2698,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     SaveMainWinPos();
     /* End Kaillera session immediately so networking tears down before destroy.
      */
+    NativeShutdown();
     S9xKailleraNotifyExit();
     break;
 
@@ -2703,7 +2730,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
   }
   case WM_ACTIVATE:
     if (LOWORD(wParam) == WA_INACTIVE) {
-      if (GUI.InactivePause) {
+      if (GUI.InactivePause && !NativeInGame()) {
         S9xSetPause(PAUSE_INACTIVE_WINDOW);
       }
     } else {
@@ -2720,7 +2747,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     //                RealizePalette (GUI.WindowDC);
     break;
   case WM_SIZE:
-    if (wParam == SIZE_MINIMIZED && GUI.InactivePause) {
+    if (wParam == SIZE_MINIMIZED && GUI.InactivePause && !NativeInGame()) {
       S9xSetPause(PAUSE_INACTIVE_WINDOW);
     }
     WinChangeWindowSize(LOWORD(lParam), HIWORD(lParam));
@@ -3243,6 +3270,8 @@ void S9xOnSNESPadRead() {
           return;
         }
 
+        if (NativeDialogMessage(&msg))
+          continue;
         if (!TranslateAccelerator(GUI.hWnd, GUI.Accelerators, &msg)) {
           TranslateMessage(&msg);
           DispatchMessage(&msg);
@@ -3712,7 +3741,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
   GUI.hServerTimer = 0;
   GUI.ServerTimerSemaphore = CreateSemaphore(NULL, 0, 10, NULL);
 
-  if (rom_filename) {
+  if (rom_filename && !NativeLink(_tToChar(rom_filename))) {
     if (Settings.Multi) // we found -cartB parameter
     {
       lstrcpy(multiRomA, rom_filename); // for the mutli cart dialog
@@ -3734,6 +3763,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
   MSG msg;
 
   while (TRUE) {
+    NativePoll();
     EnsureInputDisplayUpdated();
 
 #ifdef NETPLAY_SUPPORT
@@ -3748,6 +3778,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
       if (!GetMessage(&msg, NULL, 0, 0))
         goto loop_exit; // got WM_QUIT
 
+      NativePoll();
+
+      if (NativeDialogMessage(&msg))
+        continue;
       if (!TranslateAccelerator(GUI.hWnd, GUI.Accelerators, &msg)) {
         TranslateMessage(&msg);
         DispatchMessage(&msg);
@@ -3810,9 +3844,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
       if (GUI.FrameAdvanceJustPressed)
         GUI.FrameAdvanceJustPressed--;
 
-      ProcessInput();
+      if (!NativeInGame())
+        ProcessInput();
 
-      if (GUI.rewindBufferSize
+      if (!NativeInGame() && GUI.rewindBufferSize
 #ifdef NETPLAY_SUPPORT
           && !Settings.NetPlay
 #endif
@@ -3825,7 +3860,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
         }
       }
 
-      S9xMainLoop();
+      if (NativeInGame()) {
+        if (!NativeTick()) continue;
+      } else
+        S9xMainLoop();
       if (autoMovieAVIRecording && !S9xMoviePlaying()) {
         StopAutoMovieAviRecording();
         if (GUI.AVIOut) {
@@ -3854,6 +3892,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
   }
 
 loop_exit:
+  NativeShutdown();
 
   Settings.StopEmulation = TRUE;
 
@@ -3991,6 +4030,10 @@ void FreezeUnfreeze(const char *filename, bool8 freeze) {
       return;
   }
 
+  if (!freeze && NativeActive()) {
+    NativeLoadSlot(filename);
+    return;
+  }
   if (!freeze && !S9xKailleraCanLoadState())
     return;
 
@@ -4118,18 +4161,29 @@ static void CheckMenuStates() {
     mii.fState |= MFS_DISABLED;
   SetMenuItemInfo(GUI.hMenu, ID_CHEAT_SEARCH, FALSE, &mii);
 
+  const bool otherSession = Settings.NetPlay || Settings.NetPlayServer ||
+                            S9xKailleraIsClientOpen() || S9xKailleraIsActive();
+  mii.fState = NativeActive() || otherSession ? MFS_DISABLED : 0;
+  SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_CONNECT, FALSE, &mii);
+  if (NativeActive() && NativeOptions.Host)
+    mii.fState = MFS_CHECKED;
+  SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_SERVER, FALSE, &mii);
+  mii.fState = NativeActive() ? 0 : MFS_DISABLED;
+  SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_DISCONNECT, FALSE, &mii);
+  SetMenuItemInfo(GUI.hMenu, ID_S9_SESSION, FALSE, &mii);
+
 #ifdef NETPLAY_SUPPORT
-  if (Settings.NetPlay && !Settings.NetPlayServer)
+  if (NativeActive() || (Settings.NetPlay && !Settings.NetPlayServer))
     mii.fState = MFS_DISABLED;
   else
     mii.fState = Settings.NetPlayServer ? MFS_CHECKED : MFS_UNCHECKED;
-  SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_SERVER, FALSE, &mii);
+  SetMenuItemInfo(GUI.hMenu, ID_LEGACY_SERVER, FALSE, &mii);
 
   mii.fState = Settings.NetPlay && !Settings.NetPlayServer ? 0 : MFS_DISABLED;
-  SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_DISCONNECT, FALSE, &mii);
+  SetMenuItemInfo(GUI.hMenu, ID_LEGACY_DISCONNECT, FALSE, &mii);
 
-  mii.fState = Settings.NetPlay || Settings.NetPlayServer ? MFS_DISABLED : 0;
-  SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_CONNECT, FALSE, &mii);
+  mii.fState = NativeActive() || otherSession ? MFS_DISABLED : 0;
+  SetMenuItemInfo(GUI.hMenu, ID_LEGACY_CONNECT, FALSE, &mii);
 
   mii.fState = NPServer.SendROMImageOnConnect ? MFS_CHECKED : MFS_UNCHECKED;
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_SEND_ROM_ON_CONNECT, FALSE, &mii);
@@ -4143,7 +4197,7 @@ static void CheckMenuStates() {
 #endif
 
   /* Kaillera: Client button disabled while a session is already active */
-  mii.fState = S9xKailleraIsActive() ? MFS_DISABLED : 0;
+  mii.fState = NativeActive() || S9xKailleraIsActive() ? MFS_DISABLED : 0;
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_KAILLERA_CLIENT, FALSE, &mii);
   mii.fState = 0; /* Options always accessible */
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_KAILLERA_OPTIONS, FALSE, &mii);
@@ -4526,6 +4580,7 @@ static bool LoadROMMulti(const TCHAR *filename, const TCHAR *filename2) {
 }
 
 static bool LoadROM(const TCHAR *filename, const TCHAR *filename2 /*= NULL*/) {
+  if (NativeActive() && !loadingROMForKaillera) NativeDisconnect("ROM changed.");
   bool autoRecordMovie = GUI.MovieRecordOnLoad && !loadingROMForKaillera;
 
 #ifdef NETPLAY_SUPPORT

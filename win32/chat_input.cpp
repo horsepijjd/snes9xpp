@@ -16,6 +16,7 @@
 #endif
 
 #include <windows.h>
+#include "native_netplay.h"
 #include <string>
 
 static bool chat_input_active = false;
@@ -89,6 +90,7 @@ static bool S9xChatInputMessageHasContent(const std::string &message)
 
 static bool S9xChatInputCanOpen(void)
 {
+	if (NativeActive()) return true;
 #ifdef NETPLAY_SUPPORT
 	if (Settings.NetPlay && NetPlay.Connected)
 		return true;
@@ -102,6 +104,7 @@ static void S9xChatInputSubmit(const std::string &message)
 {
 	if (!S9xChatInputMessageHasContent(message))
 		return;
+	if (NativeActive()) { NativeSendChat(message); return; }
 
 #ifdef NETPLAY_SUPPORT
 	if (Settings.NetPlay && NetPlay.Connected) {

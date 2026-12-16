@@ -504,3 +504,6 @@ MigrationBackup/
 .DS_Store
 *.lock
 profile
+
+/build/
+!tests/run_net_tests.cmd

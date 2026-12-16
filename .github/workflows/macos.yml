@@ -1,0 +1,39 @@
+name: macOS desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, codex/netplay-03]
+    tags: ['0.*']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - run: git submodule update --init third_party/wolfssl
+      - name: Build the portable engine
+        run: |
+          cmake -S net -B build/net-macos -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake --build build/net-macos --parallel 3 --target net_test
+      - name: Build Snes9x++
+        run: |
+          set -o pipefail
+          xcodebuild -project macosx/snes9x.xcodeproj -scheme snes9x -configuration Release -derivedDataPath build/Xcode -destination 'generic/platform=macOS' ARCHS=arm64 MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO build | tee build/xcode.log
+          app=build/Xcode/Build/Products/Release/Snes9x.app
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep "$app"
+          ditto -c -k --keepParent "$app" build/snes9xpp-macos-arm64.zip
+      - name: Build desktop libretro
+        run: make -C libretro -j3 NET_BUILD=../build/net-macos LTO=
+      - name: Test networking
+        run: build/net-macos/net_test
+      - run: cp libretro/*libretro*.dylib build/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: |
+            build/snes9xpp-macos-arm64.zip
+            build/*libretro*.dylib
+          if-no-files-found: error

@@ -1,6 +1,7 @@
 // Microsoft Visual C++ generated resource script.
 //
 #include "resource.h"
+#include "native_netplay_res.h"
 
 #define APSTUDIO_READONLY_SYMBOLS
 /////////////////////////////////////////////////////////////////////////////
@@ -562,8 +563,8 @@ BEGIN
     RTEXT           "Server Address",IDC_LABEL_SERVERADDY,0,5,54,14,SS_CENTERIMAGE
     PUSHBUTTON      "Clear History",IDC_CLEARHISTORY,178,6,50,14
     RTEXT           "Port Number",IDC_LABEL_PORTNUM,6,25,48,14,SS_CENTERIMAGE
-    EDITTEXT        IDC_PORTNUMBER,60,25,25,14,ES_AUTOHSCROLL
-    COMBOBOX        IDC_HOSTNAME,60,7,112,40,CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_PORTNUMBER,60,25,36,14,ES_NUMBER | ES_AUTOHSCROLL
+    COMBOBOX        IDC_HOSTNAME,60,7,112,88,CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
 END
 
 IDD_DIALOG_SHADER_PARAMS DIALOGEX 0, 0, 308, 206
@@ -868,8 +869,8 @@ IDI_ICON4               ICON                    "icon4.ico"
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,5,5,0
- PRODUCTVERSION 1,5,5,0
+ FILEVERSION 0,3,0,0
+ PRODUCTVERSION 0,3,0,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -885,13 +886,13 @@ BEGIN
         BLOCK "080904b0"
         BEGIN
             VALUE "CompanyName", "http://www.snes9x.com"
-            VALUE "FileDescription", "Snes9x"
-            VALUE "FileVersion", "1.63"
+            VALUE "FileDescription", "Snes9x++"
+            VALUE "FileVersion", "0.3 (core 1.63)"
             VALUE "InternalName", "Snes9x"
             VALUE "LegalCopyright", "Copyright  1996-2023"
             VALUE "OriginalFilename", "Snes9x.exe"
-            VALUE "ProductName", "Snes9x SNES Emulator"
-            VALUE "ProductVersion", "1.63"
+            VALUE "ProductName", "Snes9x++ SNES Emulator"
+            VALUE "ProductVersion", "0.3 (core 1.63)"
         END
     END
     BLOCK "VarFileInfo"
@@ -1098,20 +1099,29 @@ BEGIN
     END
     POPUP "&Netplay",                       0,MFT_STRING,MFS_ENABLED
     BEGIN
-        MENUITEM "Kaillera &Client...",         ID_NETPLAY_KAILLERA_CLIENT,MFT_STRING,MFS_ENABLED
-        MENUITEM "Kaillera &Options...",        ID_NETPLAY_KAILLERA_OPTIONS,MFT_STRING,MFS_ENABLED
-        MENUITEM "Chat Options...",             ID_NETPLAY_CHAT_OPTIONS,MFT_STRING,MFS_ENABLED
-        MENUITEM MFT_SEPARATOR
         MENUITEM "&Connect to Server...",       ID_NETPLAY_CONNECT,MFT_STRING,MFS_ENABLED
-        MENUITEM "&Disconnect from Server",     ID_NETPLAY_DISCONNECT,MFT_STRING,MFS_ENABLED
-        MENUITEM MFT_SEPARATOR
+        MENUITEM "&Disconnect from Server",     ID_NETPLAY_DISCONNECT,MFT_STRING,MFS_DISABLED
         MENUITEM "&Act as Server",              ID_NETPLAY_SERVER,MFT_STRING,MFS_ENABLED
-        MENUITEM "&Re-sync all Clients Using Freeze File Now", ID_NETPLAY_SYNC,MFT_STRING,MFS_ENABLED
-        MENUITEM "&Send ROM Image to Clients Now", ID_NETPLAY_ROM,MFT_STRING,MFS_ENABLED
-        MENUITEM "S&end ROM Image to Clients",  ID_NETPLAY_SEND_ROM_ON_CONNECT,MFT_STRING,MFS_ENABLED
-        MENUITEM "S&ync Using Reset Game",      ID_NETPLAY_SYNC_BY_RESET,MFT_STRING,MFS_CHECKED
-        MENUITEM MFT_SEPARATOR
+        MENUITEM "&Waiting Games...",           ID_S9_WAITING_GAMES,MFT_STRING,MFS_ENABLED
+        MENUITEM "&Session...",                 ID_S9_SESSION,MFT_STRING,MFS_DISABLED
         MENUITEM "&Options...",                 ID_NETPLAY_OPTIONS,MFT_STRING,MFS_ENABLED
+        MENUITEM MFT_SEPARATOR
+        MENUITEM "Kaillera Client...",          ID_NETPLAY_KAILLERA_CLIENT,MFT_STRING,MFS_ENABLED
+        MENUITEM "Kaillera Options...",         ID_NETPLAY_KAILLERA_OPTIONS,MFT_STRING,MFS_ENABLED
+        MENUITEM "Chat Options...",             ID_NETPLAY_CHAT_OPTIONS,MFT_STRING,MFS_ENABLED
+        POPUP "&Legacy TCP",                    0,MFT_STRING,MFS_ENABLED
+        BEGIN
+            MENUITEM "&Connect to Server...",       ID_LEGACY_CONNECT,MFT_STRING,MFS_ENABLED
+            MENUITEM "&Disconnect from Server",     ID_LEGACY_DISCONNECT,MFT_STRING,MFS_ENABLED
+            MENUITEM MFT_SEPARATOR
+            MENUITEM "&Act as Server",              ID_LEGACY_SERVER,MFT_STRING,MFS_ENABLED
+            MENUITEM "&Re-sync all Clients Using Freeze File Now", ID_NETPLAY_SYNC,MFT_STRING,MFS_ENABLED
+            MENUITEM "&Send ROM Image to Clients Now", ID_NETPLAY_ROM,MFT_STRING,MFS_ENABLED
+            MENUITEM "S&end ROM Image to Clients",  ID_NETPLAY_SEND_ROM_ON_CONNECT,MFT_STRING,MFS_ENABLED
+            MENUITEM "S&ync Using Reset Game",      ID_NETPLAY_SYNC_BY_RESET,MFT_STRING,MFS_CHECKED
+            MENUITEM MFT_SEPARATOR
+            MENUITEM "&Options...",                 ID_LEGACY_OPTIONS,MFT_STRING,MFS_ENABLED
+        END
     END
     POPUP "&Help",                          0,MFT_STRING,MFS_ENABLED
     BEGIN

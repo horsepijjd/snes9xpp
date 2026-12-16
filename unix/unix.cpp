@@ -403,6 +403,7 @@ void S9xExtraUsage (void)
     puts("-avi-pcm-audio                  Store uncompressed AVI audio");
     puts("-saverom <filename>             Export the current patched ROM to an .sfc file");
 #ifdef NATIVE_KAILLERA
+    puts("Ctrl+T then /net for TCP/UDP netplay, rollback and waiting games");
     puts("-kaillera <host> <port> <nick>  Connect to a Kaillera server");
     puts("-kaillera-servers              Print the Kaillera master server list");
     puts("-kaillera-waiting              Print the public waiting games list");
@@ -1696,7 +1697,7 @@ int main (int argc, char **argv)
 	if (argc < 2)
 		S9xUsage();
 
-	printf("\n\nSnes9x " VERSION " for unix\n");
+	printf("\n\nSnes9x++ 0.3 (core " VERSION ") for unix\n");
 
 	snprintf(default_dir, PATH_MAX + 1, "%s%s%s", getenv("HOME"), SLASH_STR, ".snes9x");
 	s9x_base_dir = default_dir;

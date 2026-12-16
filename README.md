@@ -1,4 +1,4 @@
-# Snes9x++
+# Snes9x++ 0.3 (core 1.63)
 *Snes9x++ - Super Nintendo Entertainment System (TM) emulator with Kaillera*
 
 This is the official source code repository for the Snes9x++ project.
@@ -17,6 +17,113 @@ This is the official source code repository for the Snes9x++ project.
 - **Can save patched ROMs** - Ability to save ROMs that have been patched
 - **Automatic multitap type selection on Kaillera** - Automatic multitap type selection during Kaillera sessions
 - **Sync improvements** - Netplay host can select the input type for the session, more desync prevention
+
+## Network Play on Windows
+
+1. Open **Netplay → Options** to choose TCP or UDP, the port (default 4046),
+   username, encryption, input delay and transfer permissions. Hosts can
+   enable rollback and allow spectators. To watch, check **Join as Spectator**.
+2. The host loads a ROM and selects **Netplay → Act as Server**. Allow
+   inbound traffic for the selected protocol.
+3. Guests load the same cartridge, select the same protocol in Options, then
+   open **Netplay → Connect to Server** and enter the address and port.
+4. When everyone appears in the session window, the host presses **Start Game**.
+   Each player uses their first local joypad. Use the chat hotkey during play.
+   Reopen the window with **Netplay → Session** or leave with
+   **Netplay → Disconnect from Server**.
+
+For older Snes9x peers, use **Netplay → Legacy TCP**. Kaillera remains
+available from the Netplay menu.
+
+The host can use delay-based play or **Rollback** with an eight-frame prediction
+window. Choose Auto or a fixed delay. Up to four players and eight read-only
+spectators can connect. Three or four controller slots use the SNES multitap.
+Guests keep SRAM write protection until they load an offline ROM. The host
+can start from the current state or reset with synchronized SRAM. Joining
+during play requires state transfer. The host can load a save slot for
+everyone when all peers allow state transfer. Enable optional ROM transfer only for
+cartridges you have permission to share. Received ROMs run in memory.
+Use trusted hosts for ROMs and states. Stop movie and AVI recording before
+connecting.
+
+In **Netplay → Options → Encryption**, choose a level and use **Force Encryption**
+to require it. TCP uses wolfSSL TLS 1.3 and UDP uses DTLS 1.3.
+
+| Level | Lobby, chat and transfers | Controller frames |
+| --- | --- | --- |
+| None | Plaintext | Plaintext |
+| Data | Encrypted | Plaintext |
+| Game | Encrypted | Encrypted |
+
+Advanced settings control cipher and key exchange preferences and PEM
+certificate/key paths. For a direct connection with a generated certificate,
+compare the displayed fingerprint with the host over a trusted channel.
+
+In **Netplay → Waiting Games**, enter a directory host or host:port.
+Use the separate [ZBattle II 0.3.0 server](https://github.com/horsepijjd/zbattle-ii/releases/tag/v0.3.0) with `snes9xpp` enabled. The default ports
+are 7846 for plaintext and 7847 for TLS. Use TLS for encrypted listings and
+certificate fingerprint pinning. Hosts check **List My Game When Hosting**
+before connecting. Guests press **Refresh**, select a row and join. The
+emulator also accepts `snes9xpp://host:4046?transport=udp` as a command-line
+argument. To open those links from a browser, optionally run
+`scripts/register-links.ps1` for the current Windows account.
+[Protocol and build notes](net/README.md) cover the server update
+and tests.
+
+## Native netplay on other desktop ports
+
+Load a cartridge first and keep emulation running. GTK, Qt on Linux and macOS
+offer **Connect to Server**, **Act as Server**, **Start Game**, **Session**,
+**Waiting Games** and **Options** in the Netplay menu. Enter the directory
+address in Options before opening Waiting Games. Choose a game to join
+using its advertised transport. Use **Session** to check lobby status.
+The desktop settings are saved in `~/.snes9xpp-netplay`. Changes take effect
+on the next connection. Use **Send Chat** for messages during play.
+
+Unix/X11 and desktop libretro use **Ctrl+T**. Enable Game Focus in RetroArch.
+Type one command per line. The following example hosts an encrypted UDP game.
+
+```text
+/net set name Alice
+/net set protocol UDP
+/net set encryption Game
+/net set force on
+/net set rollback on
+/net set late on
+/net host
+/net status
+/net start
+```
+
+Guests select the matching transport and use `/net join host:4046` or
+`/net join snes9xpp://host:4046?transport=udp`. To watch, set
+`/net set spectate on` first. Set `/net set directory example.org`, then
+`/net waiting`, `/net show 1` and `/net game 1` to browse and join by number.
+Hosts can enable listing with `/net set list on`. Use `/net leave` to end a
+session. If the client reports an unverified certificate, compare its
+fingerprint with the host before sending `/net trust yes` through chat.
+
+| Option | Values |
+| --- | --- |
+| protocol, encryption | TCP or UDP, None or Data or Game |
+| port, players, delay | 1024–65535, 2–4, auto or 0–20 frames |
+| name, directory, cert, key | Username, directory host or host:port, PEM certificate and private key paths |
+| rollback, force, separate, spectate, spectators, late | on or off |
+| states, current, rom, tls, list | on or off |
+
+The libretro frontend owns the cartridge, so guests load a matching local
+ROM. Use this connection mode by itself, with frontend netplay, rewind,
+run-ahead and automatic state loading turned off. Console and mobile
+libretro targets without desktop networking retain their existing behavior.
+
+## Cartridge titles
+
+Kaillera and native netplay across the desktop ports use the bundled
+No-Intro SNES and Satellaview DATs. Keep one dated DAT per system in
+`data/` and run `python win32/generate_kaillera_game_names.py` to regenerate
+the table. The lookup uses SHA-256 on headerless bytes, with size and CRC32
+for the seven entries lacking SHA-256. The cheat database remains available
+for cheats.
 
 ## Matterbridge chat
 
@@ -37,7 +144,7 @@ account = "api.snes9x"
 channel = "api"
 ```
 
-With a game loaded, open **Netplay → Chat Options** on Windows, macOS, or the Unix Qt build. On GTK, use **File → Netplay Options → Chat Options**. If you are hosting TCP netplay on Windows or GTK, open it once the room is running. Enter the API base URL, the gateway's name, and the API account's token if configured. Enable Matterbridge and choose **Apply**. Use HTTPS for a remote API that requires a token.
+With a game loaded, open **Netplay → Chat Options** on Windows, macOS, or the Unix Qt build. On GTK, use **File → Legacy TCP Options → Chat Options**. If you are hosting TCP netplay on Windows or GTK, open it once the room is running. Enter the API base URL, the gateway's name, and the API account's token if configured. Enable Matterbridge and choose **Apply**. Use HTTPS for a remote API that requires a token.
 
 On Windows, use the chat hotkey. On GTK, use **File → Send Netplay Chat**. On Qt and macOS, use **Netplay → Send Chat**. Every player in a hosted TCP room uses their usual game chat. Their messages reach the external channels under their player names, and replies appear in the game chat with a `[Matterbridge]` label. The URL and gateway are saved across restarts. The token stays in memory, and bridging must be enabled for each offline or hosted session.
 

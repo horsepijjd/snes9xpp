@@ -398,6 +398,10 @@ add_executable(snes9x-gtk ${SOURCES} ${jma} ${CMAKE_CURRENT_BINARY_DIR}/gtk_snes
 target_include_directories(snes9x-gtk PRIVATE ${INCLUDES})
 target_compile_options(snes9x-gtk PRIVATE ${ARGS})
 target_link_libraries(snes9x-gtk PRIVATE ${LIBS})
+add_subdirectory(../net net)
+target_sources(snes9x-gtk PRIVATE ../net/desktop.cpp)
+target_compile_definitions(snes9x-gtk PRIVATE S9X_DESKTOP_NETPLAY)
+target_link_libraries(snes9x-gtk PRIVATE s9net)
 target_compile_definitions(snes9x-gtk PRIVATE ${DEFINES})
 
 if(USE_SLANG)

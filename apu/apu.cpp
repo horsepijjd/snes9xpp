@@ -119,8 +119,24 @@ int S9xGetSampleCount(void)
     return avail;
 }
 
+#ifdef S9X_DESKTOP_NETPLAY
+#include "../net/desktop.h"
+#endif
 void S9xLandSamples(void)
 {
+#if defined(SNES9XPP_HAVE_WOLFSSL) || defined(S9X_DESKTOP_NETPLAY)
+#ifdef S9X_DESKTOP_NETPLAY
+    if (s9desktop::silent())
+#else
+    extern bool NativeSilent();
+    if (NativeSilent())
+#endif
+    {
+        S9xClearSamples();
+        spc::sound_in_sync = true;
+        return;
+    }
+#endif
 #ifdef MOVIE_AVI_SUPPORT
     if (S9xMovieAVIActive())
     {

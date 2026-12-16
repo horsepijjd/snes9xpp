@@ -45,7 +45,7 @@ int main(int argc, char **argv)
     my_player = std::atoi(argv[1]);
     const bool host = my_player == 1;
     const int port = std::atoi(argv[2]);
-    char address[] = "127.0.0.1", app[] = "Snes9x++ 0.2", game[] = "Fixture";
+    char address[] = "127.0.0.1", app[] = "Snes9x++ 0.3", game[] = "Fixture";
     char name[] = "Player";
     assert(p2p_core_initialize(host, host ? port : 0, app, game, name));
     if (!host)
@@ -99,7 +99,7 @@ int main(int argc, char **argv)
     if (argc == 2)
     {
         KailleraRecording output;
-        assert(output.open(argv[1], "Snes9x++ 0.2", "Fixture", 1, 2));
+        assert(output.open(argv[1], "Snes9x++ 0.3", "Fixture", 1, 2));
         assert(output.snapshot(state));
         assert(output.add(3, chat, sizeof(chat)));
         assert(output.add(1, frame.data(), frame.size()));
@@ -109,7 +109,7 @@ int main(int argc, char **argv)
     KailleraReplay input;
     std::vector<uint8_t> data;
     assert(input.open(argv[1]));
-    assert(input.app == "Snes9x++ 0.2" && input.game == "Fixture" && input.players == 2);
+    assert(input.app == "Snes9x++ 0.3" && input.game == "Fixture" && input.players == 2);
     assert(input.next(data) == KailleraReplay::Snapshot && data == state);
     assert(input.next(data) == KailleraReplay::Chat && data.size() == sizeof(chat));
     assert(input.next(data) == KailleraReplay::Frame && data == frame);

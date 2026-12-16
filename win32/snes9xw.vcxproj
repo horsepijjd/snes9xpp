@@ -660,6 +660,36 @@
     <ClCompile Include="image_functions.cpp" />
     <ClCompile Include="InputCustom.cpp" />
     <ClCompile Include="kaillera.cpp" />
+    <ClCompile Include="native_netplay.cpp" />
+    <ClCompile Include="native_session.cpp" />
+    <ClInclude Include="native_netplay.h" />
+    <ClInclude Include="native_session.h" />
+    <ClInclude Include="rsrc\native_netplay_res.h" />
+    <ResourceCompile Include="rsrc\native_netplay.rc" />
+    <ClCompile Include="..\net\api.cpp">
+      <ObjectFileName>$(IntDir)net_api.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\net\directory.cpp">
+      <ObjectFileName>$(IntDir)net_directory.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\net\netutil.cpp">
+      <ObjectFileName>$(IntDir)net_netutil.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\net\rollback.cpp">
+      <ObjectFileName>$(IntDir)net_rollback.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\net\session.cpp">
+      <ObjectFileName>$(IntDir)net_session.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\net\socket.cpp">
+      <ObjectFileName>$(IntDir)net_socket.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\net\tls.cpp">
+      <ObjectFileName>$(IntDir)net_tls.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\net\udp.cpp">
+      <ObjectFileName>$(IntDir)net_udp.obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="kaillera_game_names.cpp" />
     <ClCompile Include="chat_input.cpp" />
     <ClCompile Include="matterbridge_dialog.cpp" />
@@ -723,6 +753,25 @@
       <PreprocessorDefinitions>MATTERBRIDGE_SUPPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
+  <PropertyGroup>
+    <WolfConfig Condition="$(Configuration.StartsWith('Debug'))">Debug</WolfConfig>
+    <WolfConfig Condition="'$(WolfConfig)'==''">Release</WolfConfig>
+    <WolfDir>$(ProjectDir)..\build\wolfssl\$(Platform)\$(WolfConfig)</WolfDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>SNES9XPP_HAVE_WOLFSSL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(WolfDir)\include;$(ProjectDir)..\third_party\wolfssl;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(WolfDir)\wolfssl.lib;ws2_32.lib;crypt32.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <Target Name="BuildWolfSSL" BeforeTargets="ClCompile"
+          Inputs="$(ProjectDir)..\scripts\build-wolfssl.ps1;$(ProjectDir)..\third_party\wolfssl\CMakeLists.txt"
+          Outputs="$(WolfDir)\wolfssl.lib;$(WolfDir)\include\wolfssl\options.h">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\scripts\build-wolfssl.ps1&quot; -Platform $(Platform) -Configuration $(WolfConfig)" />
+  </Target>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />
 </Project>

@@ -18,6 +18,9 @@
 #ifdef NATIVE_KAILLERA
 #include "kaillera/native.h"
 #endif
+#ifdef S9X_DESKTOP_NETPLAY
+#include "net/desktop.h"
+#endif
 #ifdef DEBUGGER
 #include "debug.h"
 #include "missing.h"
@@ -27,6 +30,9 @@ static inline void S9xReschedule (void);
 
 void S9xMainLoop (void)
 {
+#ifdef S9X_DESKTOP_NETPLAY
+    if (s9desktop::frame()) return;
+#endif
 #ifdef NATIVE_KAILLERA
     S9xKailleraFrame kaillera;
     if (!kaillera.ready)
@@ -350,6 +356,9 @@ void S9xDoHEventProcessing (void)
                         IPPU.SkippedFrames = 0;
                     }
                     else
+#endif
+#ifdef S9X_DESKTOP_NETPLAY
+                    if (!s9desktop::silent())
 #endif
 					S9xSyncSpeed();
 				}

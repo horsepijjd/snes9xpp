@@ -38,6 +38,65 @@ static EmuSettingsWindow *g_emu_settings_window = nullptr;
 
 #ifdef NATIVE_KAILLERA
 #include "KailleraDialog.hpp"
+#include "net/desktop.h"
+
+static void nativeOptions(QWidget *parent)
+{
+    QDialog dialog(parent);
+    dialog.setWindowTitle(QObject::tr("Netplay Options"));
+    QGridLayout grid(&dialog);
+    auto fields = s9desktop::options();
+    std::vector<std::function<QString()>> read;
+    int n = 0;
+    for (const auto &field : fields)
+    {
+        int x = (n / 10) * 2, y = n % 10;
+        ++n;
+        grid.addWidget(new QLabel(QString::fromStdString(field.label)),y,x);
+        if (field.choices.empty())
+        {
+            auto *item = new QLineEdit(QString::fromStdString(field.value));
+            grid.addWidget(item,y,x+1);
+            read.emplace_back([item] { return item->text(); });
+        }
+        else
+        {
+            auto *item = new QComboBox();
+            for (const auto &value : field.choices) item->addItem(QString::fromStdString(value));
+            item->setCurrentText(QString::fromStdString(field.value));
+            grid.addWidget(item,y,x+1);
+            read.emplace_back([item] { return item->currentText(); });
+        }
+    }
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    grid.addWidget(buttons,10,0,1,4);
+    QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,[&] {
+        for (size_t i=0; i<fields.size(); ++i) fields[i].value = read[i]().toStdString();
+        auto error = s9desktop::configure(fields);
+        if (error.empty()) dialog.accept();
+        else QMessageBox::warning(&dialog,dialog.windowTitle(),QString::fromStdString(error));
+    });
+    dialog.exec();
+}
+
+static void waitingGames(QWidget *parent)
+{
+    std::vector<snes9xpp::net::ListedGame> games;
+    const auto title = QObject::tr("Waiting Games");
+    auto error = s9desktop::waiting(games);
+    if (!error.empty())
+    {
+        QMessageBox::information(parent,title,QString::fromStdString(error));
+        return;
+    }
+    QStringList rows;
+    for (const auto &game : games) rows << QString::fromStdString(s9desktop::describe(game));
+    bool ok = false;
+    auto row = QInputDialog::getItem(parent,title,QObject::tr("Game"),rows,0,false,&ok);
+    if (ok && rows.contains(row)) s9desktop::join(games[rows.indexOf(row)]);
+}
+
 #include "matterbridge.h"
 
 static MatterbridgeMode chat_bridge_mode()
@@ -242,7 +301,7 @@ void EmuMainWindow::setCoreActionsEnabled(bool enable)
 
 void EmuMainWindow::createWidgets()
 {
-    setWindowTitle("Snes9x");
+    setWindowTitle("Snes9x++ 0.3 (core 1.63)");
     setWindowIcon(QIcon(":/icons/snes9x.svg"));
 
     auto iconset = app->iconPrefix();
@@ -386,6 +445,19 @@ void EmuMainWindow::createWidgets()
 
 #ifdef NATIVE_KAILLERA
     auto netplay_menu = menuBar()->addMenu(tr("&Netplay"));
+    netplay_menu->addAction(tr("Connect to Server..."), this, [this] {
+        auto address = QInputDialog::getText(this,tr("Connect to Server"),tr("Server address or host:port")).trimmed();
+        if (!address.isEmpty()) s9desktop::submit("join "+address.toStdString());
+    });
+    netplay_menu->addAction(tr("Disconnect from Server"), this, [] { s9desktop::submit("leave"); });
+    netplay_menu->addAction(tr("Act as Server"), this, [] { s9desktop::submit("host"); });
+    netplay_menu->addAction(tr("Waiting Games..."), this, [this] { waitingGames(this); });
+    netplay_menu->addAction(tr("Start Game"), this, [] { s9desktop::submit("start"); });
+    netplay_menu->addAction(tr("Session..."), this, [this] {
+        QMessageBox::information(this,tr("Netplay Session"),QString::fromStdString(s9desktop::status()));
+    });
+    netplay_menu->addAction(tr("Options..."), this, [this] { nativeOptions(this); });
+    netplay_menu->addSeparator();
     netplay_menu->addAction(tr("Kaillera Client…"), this, [this] { openKaillera(this, *app); });
     netplay_menu->addAction(tr("Disconnect Kaillera"), this, [this] {
         app->emu_thread->runOnThread([] { S9xKailleraDisconnect(); });

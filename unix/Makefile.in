@@ -14,8 +14,10 @@ DEFS       = -DMITSHM -DMOVIE_AVI_SUPPORT
 ifneq (,$(findstring -DZLIB,@S9XDEFS@))
 OBJECTS   += ../kaillera/native.o ../kaillera/directory.o ../kaillera/krec.o
 OBJECTS   += ../n02/common/k_socket.o ../n02/kcore/kaillera_core.o ../n02/core/p2p_core.o ../n02/core/p2p_instruction.o
-KAILLERA_LIBS = -lcurl -pthread
-DEFS      += -DNATIVE_KAILLERA
+NET_BUILD ?= ../build/net-unix
+OBJECTS   += ../net/desktop.o
+KAILLERA_LIBS = $(NET_BUILD)/libs9net.a $(NET_BUILD)/wolf/libwolfssl.a -lcurl -pthread
+DEFS      += -DNATIVE_KAILLERA -DS9X_DESKTOP_NETPLAY
 endif
 
 
@@ -59,6 +61,13 @@ configure: configure.ac
 	@echo "configure is older than in-file. Run autoconf or touch configure."
 	exit 1
 
+ifneq (,$(NET_BUILD))
+.PHONY: net-library
+net-library:
+	cmake -S ../net -B $(NET_BUILD) -DCMAKE_BUILD_TYPE=Release
+	cmake --build $(NET_BUILD) --target s9net
+snes9x: net-library
+endif
 snes9x: $(OBJECTS)
 	$(CCC) $(LDFLAGS) $(INCLUDES) -o $@ $(OBJECTS) -lm @S9XLIBS@ $(KAILLERA_LIBS)
 

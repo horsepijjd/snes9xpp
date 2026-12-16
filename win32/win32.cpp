@@ -17,6 +17,7 @@
 #include "../chat.h"
 #include "../netplay.h"
 #include "kaillera.h"
+#include "native_netplay.h"
 
 #include "wsnes9x.h"
 #include "win32_sound.h"
@@ -311,6 +312,7 @@ extern unsigned long START;
 
 void S9xSyncSpeed( void)
 {
+    if (NativeSilent()) return;
     /* Kaillera: kailleraModifyPlayValues() provides frame synchronisation;
      * skip the normal speed-control logic entirely while active.           */
     if (S9xKailleraIsActive())

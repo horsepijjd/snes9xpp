@@ -104,7 +104,7 @@ else ifeq ($(platform), libnx)
    STATIC_LINKING = 1
 
 # Classic Platforms ####################
-# Platform affix = classic_<ISA>_<µARCH>
+# Platform affix = classic_<ISA>_<ÂµARCH>
 # Help at https://modmyclassic.com/comp
 
 # (armv7 a7, hard point, neon based) ### 
@@ -598,7 +598,13 @@ include Makefile.common
 # Desktop libretro builds use the same native Kaillera client and HTTPS directory.
 HAVE_KAILLERA ?= $(if $(filter unix osx,$(platform)),1,0)
 ifeq ($(HAVE_KAILLERA),1)
-  CXXFLAGS += -DNATIVE_KAILLERA -DZLIB
+  CXXFLAGS += -DNATIVE_KAILLERA -DZLIB -DS9X_DESKTOP_NETPLAY
+  NET_BUILD ?= $(CORE_DIR)/build/net-libretro
+  SOURCES_CXX += $(CORE_DIR)/net/desktop.cpp
+  LIBS += $(NET_BUILD)/libs9net.a $(NET_BUILD)/wolf/libwolfssl.a
+  ifeq ($(platform),osx)
+    LIBS += -framework Security -framework CoreFoundation
+  endif
   SOURCES_CXX += $(CORE_DIR)/kaillera/native.cpp $(CORE_DIR)/kaillera/directory.cpp $(CORE_DIR)/kaillera/krec.cpp \
                  $(CORE_DIR)/n02/common/k_socket.cpp $(CORE_DIR)/n02/kcore/kaillera_core.cpp \
                  $(CORE_DIR)/n02/core/p2p_core.cpp $(CORE_DIR)/n02/core/p2p_instruction.cpp
@@ -680,4 +686,12 @@ endif
 
 clean:
 	rm -f $(OBJECTS) $(TARGET)
+endif
+
+ifeq ($(HAVE_KAILLERA),1)
+.PHONY: net-library
+net-library:
+	cmake -S $(CORE_DIR)/net -B $(NET_BUILD) -DCMAKE_BUILD_TYPE=Release
+	cmake --build $(NET_BUILD) --target s9net
+$(TARGET): net-library
 endif

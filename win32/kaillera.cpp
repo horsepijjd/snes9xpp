@@ -70,10 +70,10 @@ typedef int(WINAPI *PFN_EndGame)(void);
 /* --------------------------------------------------------------------------
  * Constants
  * -------------------------------------------------------------------------- */
-static const char *k_app_name = "Snes9x++ 0.2";
+static const char *k_app_name = "Snes9x++ 0.3";
 static const char *k_file_cache_hdr = "S9XKFILE1";
-static const char *k_game_cache_hdr = "S9XKGAME5SHA256";
-static const char *k_game_cache_snes_checksum_hdr = "S9XKGAME5SHA256SNES";
+static const char *k_game_cache_hdr = "S9XKGAME6NOINTRO";
+static const char *k_game_cache_snes_checksum_hdr = "S9XKGAME6NOINTROSNES";
 
 /* Special Kaillera game list entries - always shown but not startable */
 static const char *k_away_entry = "*Away (leave messages)";
@@ -1523,8 +1523,11 @@ static bool extract_rom_metadata(const std::string &fullpath,
   // The bundled database hashes headerless cartridge bytes, like Memory.ROMSHA256.
   unsigned char hash[32];
   sha256sum(&d[hdr_sz], (unsigned int)usable, hash);
-  if (const char *name = KailleraGameNameForSHA256(hash)) {
-    game_key = name;
+  const char *title = KailleraGameNameForSHA256(hash);
+  if (!title)
+    title = KailleraGameNameForCRC((uInt)usable, crc32(0, &d[hdr_sz], (uInt)usable));
+  if (title) {
+    game_key = title;
     return true;
   }
 

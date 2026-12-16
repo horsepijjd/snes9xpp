@@ -18,6 +18,7 @@
 #include "../port.h"
 #include "../snes9x.h"
 #include "wsnes9x.h"
+#include "native_netplay.h"
 #include "wlanguage.h"
 #include "kaillera.h"
 #include "matterbridge_dialog.h"
@@ -835,6 +836,7 @@ enum ConfigItemType {
   CIT_INT,
   CIT_UINT,
   CIT_STRING,
+  CIT_UTF8,
   CIT_INVBOOL,
   CIT_BOOLONOFF,
   CIT_INVBOOLONOFF,
@@ -892,6 +894,10 @@ struct ConfigItem {
         *(uint32 *)addr = (uint32)conf.GetUInt(name, PtrToUint(def));
       if (size == 8)
         *(uint64 *)addr = (uint64)conf.GetUInt(name, PtrToUint(def));
+      break;
+    case CIT_UTF8:
+      strncpy_s(static_cast<char *>(addr), size,
+                conf.GetString(name, reinterpret_cast<const char *>(def)), _TRUNCATE);
       break;
     case CIT_STRING:
       lstrcpyn(
@@ -1022,6 +1028,9 @@ struct ConfigItem {
       if (size == 8)
         conf.SetUInt(name, (uint32)(*(uint64 *)addr), 10, comment);
       break;
+    case CIT_UTF8:
+      conf.SetString(name, std::string(static_cast<const char *>(addr)), comment);
+      break;
     case CIT_STRING:
       if ((TCHAR *)addr)
         conf.SetString(name, std::string(_tToChar((TCHAR *)addr)), comment);
@@ -1126,6 +1135,9 @@ std::vector<ConfigItem> configItems;
   configItems.push_back(ConfigItem((const char *)(CATEGORY "::" name),         \
                                    (void *)var, buflen, (void *)(pint)def,     \
                                    (const char *)comment, CIT_STRING))
+#define AddUtf8(name, var)                                                     \
+  configItems.push_back(ConfigItem(CATEGORY "::" name, (void *)var, sizeof(var), \
+                                   (void *)"", "", CIT_UTF8))
 #define AddString(name, var, buflen, def) AddStringC(name, var, buflen, def, "")
 
 static char filterString[1024], filterString2[1024], snapVerString[256];
@@ -1618,9 +1630,40 @@ void WinRegisterConfigItems() {
 #undef CATEGORY
 #ifdef NETPLAY_SUPPORT
 #define CATEGORY "Netplay"
+  AddInt("NativeHost", NativeOptions.Host, 1);
+  AddUtf8("NativeAddress", NativeOptions.Address[0]);
+  AddUtf8("NativeAddress1", NativeOptions.Address[1]);
+  AddUtf8("NativeAddress2", NativeOptions.Address[2]);
+  AddUtf8("NativeAddress3", NativeOptions.Address[3]);
+  AddUtf8("NativeAddress4", NativeOptions.Address[4]);
+  AddUtf8("NativeAddress5", NativeOptions.Address[5]);
+  AddInt("NativePort", NativeOptions.Port, 4046);
+  AddUtf8("NativeNick", NativeOptions.Nick);
+  AddInt("NativeSpectate", NativeOptions.Spectate, 0);
+  AddInt("NativeLateJoin", NativeOptions.LateJoin, 0);
+  AddInt("NativeRollback", NativeOptions.Rollback, 0);
+  AddInt("NativeMaxPlayers", NativeOptions.MaxPlayers, 2);
+  AddInt("NativeRomTransfer", NativeOptions.RomTransfer, 0);
+  AddInt("NativeStateTransfer", NativeOptions.StateTransfer, 1);
+  AddInt("NativeUdp", NativeOptions.Udp, 0);
+  AddInt("NativeStartState", NativeOptions.StartState, 0);
+  AddInt("NativeSpectators", NativeOptions.Spectators, 1);
+  AddInt("NativeSameDelay", NativeOptions.SameDelay, 1);
+  AddInt("NativeHostDelay", NativeOptions.HostDelay, -1);
+  AddInt("NativeGuestDelay", NativeOptions.GuestDelay, -1);
+  AddInt("NativeEncryption", NativeOptions.Encryption, 0);
+  AddInt("NativeForceEncryption", NativeOptions.ForceEncryption, 0);
+  AddInt("NativeCiphers", NativeOptions.Ciphers, 0);
+  AddInt("NativeGroups", NativeOptions.Groups, 0);
+  AddUtf8("NativeCertificate", NativeOptions.Certificate);
+  AddUtf8("NativePrivateKey", NativeOptions.PrivateKey);
+  AddInt("NativeCertFallback", NativeOptions.CertFallback, 1);
+  AddUtf8("NativeDirectory", NativeOptions.Directory);
+  AddInt("NativeDirectoryTls", NativeOptions.DirectoryTls, 1);
+  AddInt("NativeListGame", NativeOptions.ListGame, 0);
   AddUInt("Port", Settings.Port, NP_DEFAULT_PORT);
-  AddString("Server", Settings.ServerName, 128, "");
-  AddString("Username", Settings.NetplayUsername, 128, "");
+  AddUtf8("Server", Settings.ServerName);
+  AddUtf8("Username", Settings.NetplayUsername);
   AddString("MatterbridgeUrl", MatterbridgeUrl, _countof(MatterbridgeUrl), "http://127.0.0.1:4242");
   AddString("MatterbridgeGateway", MatterbridgeGateway, _countof(MatterbridgeGateway), "");
   AddBool2("SyncByReset", NPServer.SyncByReset, true);

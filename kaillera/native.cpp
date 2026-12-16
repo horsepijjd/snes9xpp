@@ -4,7 +4,8 @@
 #include "../n02/core/p2p_core.h"
 
 #include "../n02/kcore/kaillera_core.h"
-#include "bml.h"
+#include "../net/desktop.h"
+#include "../win32/kaillera_game_names.h"
 #include "chat.h"
 #include "cheats.h"
 #include "controls.h"
@@ -25,7 +26,7 @@
 
 namespace
 {
-constexpr char app_name[] = "Snes9x++ 0.2";
+constexpr char app_name[] = "Snes9x++ 0.3";
 constexpr int payload_size = 5;
 constexpr int max_players = 8;
 constexpr uint32 max_startup_size = 0x82000;
@@ -861,6 +862,16 @@ bool S9xKailleraPlayRecording(const std::string &path)
 
 bool S9xKailleraCommand(const std::string &text)
 {
+    if (text == "/net" || text.find("/net ") == 0)
+    {
+        s9desktop::submit(text.size()>5 ? text.substr(5) : "help");
+        return true;
+    }
+    if (s9desktop::active())
+    {
+        s9desktop::submit(text == "/disconnect" ? "leave" : "chat "+text);
+        return true;
+    }
     std::istringstream input(text);
     std::string command;
     input >> command;
@@ -970,6 +981,7 @@ bool S9xKailleraConnect(const std::string &host, int port, const std::string &na
 
 void S9xKailleraDisconnect()
 {
+    s9desktop::disconnect();
     if (peer_mode && active)
         p2p_drop_game();
     end_game();
@@ -1057,7 +1069,7 @@ void S9xKailleraPoll()
 }
 
 bool S9xKailleraConnected() { return connected; }
-bool S9xKailleraIsActive() { return active; }
+bool S9xKailleraIsActive() { return active || s9desktop::active(); }
 bool S9xKailleraInRoom() { return in_room; }
 
 bool S9xKailleraCanLoadState()
@@ -1136,34 +1148,9 @@ std::string S9xKailleraGameName()
 
     cached_rom_path = Memory.ROMFilename;
     std::copy_n(Memory.ROMSHA256, cached_rom_hash.size(), cached_rom_hash.begin());
-    std::string digest;
-    for (auto byte : cached_rom_hash)
-    {
-        constexpr char hex[] = "0123456789abcdef";
-        digest += hex[byte >> 4];
-        digest += hex[byte & 15];
-    }
-    const std::string databases[] = {
-#ifdef DATADIR
-        std::string(DATADIR) + "/cheats.bml",
-#endif
-        S9xGetDirectory(DEFAULT_DIR) + "/cheats.bml",
-        "data/cheats.bml"
-    };
-    for (const auto &path : databases)
-    {
-        bml_node database;
-        if (!database.parse_file(path))
-            continue;
-        for (auto &cartridge : database.child)
-        {
-            auto *hash = cartridge.find_subnode("sha256");
-            auto *name = cartridge.find_subnode("name");
-            if (cartridge.name == "cartridge" && hash && name && hash->data == digest && !name->data.empty())
-                return cached_game_name = name->data.substr(0, 127);
-        }
-        break;
-    }
+    const char *title = KailleraGameNameForSHA256(Memory.ROMSHA256);
+    if (!title) title = KailleraGameNameForCRC(Memory.CalculatedSize, Memory.ROMCRC32);
+    if (title) return cached_game_name = std::string(title).substr(0,127);
 
     constexpr const char *regions[] = {"JPN", "USA", "EUR", "SWE", "FIN", "DNK", "FRA",
                                       "NLD", "ESP", "DEU", "ITA", "HKG", "IDN", "KOR"};
@@ -1231,6 +1218,11 @@ void S9xKailleraLeaveRoom()
 
 void S9xKailleraSendChat(const std::string &text)
 {
+    if (s9desktop::active())
+    {
+        s9desktop::submit(text.find("/net ") == 0 ? text.substr(5) : "chat "+text);
+        return;
+    }
     S9xKailleraSendRoomOrLobbyChat(text, in_room);
 }
 

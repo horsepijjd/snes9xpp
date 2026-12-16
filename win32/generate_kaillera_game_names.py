@@ -1,19 +1,40 @@
-"""Regenerate the Kaillera name table from data/cheats.bml."""
-
+"""Generate the cartridge title lookup from both No-Intro XML DATs."""
 from pathlib import Path
+import argparse
 import re
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "data" / "cheats.bml"
 OUTPUT = ROOT / "win32" / "kaillera_game_names.cpp"
-
-entries = re.findall(
-    r"^cartridge sha256:([0-9a-f]{64})\s*\n  name:([^\r\n]+)",
-    SOURCE.read_text(encoding="utf-8"),
-    re.MULTILINE,
-)
-if not entries or len({digest for digest, _ in entries}) != len(entries):
-    raise ValueError("Missing or duplicate SHA-256 cartridge entries in cheats.bml")
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--check", action="store_true", help="check the generated table without modifying it")
+args = parser.parse_args()
+systems = ("Satellaview", "Super Nintendo Entertainment System")
+entries = {}
+fallback = {}
+for system in systems:
+    sources = list((ROOT / "data").glob(f"Nintendo - {system} (*).dat"))
+    if len(sources) != 1:
+        raise ValueError(f"Expected one No-Intro DAT for {system}, found {len(sources)}")
+    source = sources[0]
+    games = ET.parse(source).findall("game")
+    if not games:
+        raise ValueError(f"No games in {source}")
+    for game in games:
+        name = game.attrib["name"]
+        for rom in game.findall("rom"):
+            if rom.get("status") == "nodump":
+                continue
+            digest = rom.get("sha256", "").lower()
+            if digest:
+                if not re.fullmatch("[0-9a-f]{64}", digest):
+                    raise ValueError(f"Invalid SHA-256 for {name}")
+                previous = entries.setdefault(digest, name)
+            else:
+                key = (int(rom.attrib["size"]), int(rom.attrib["crc"], 16))
+                previous = fallback.setdefault(key, name)
+            if previous != name:
+                raise ValueError(f"Conflicting titles {previous} and {name}")
 
 
 def cpp_string(value):
@@ -21,8 +42,7 @@ def cpp_string(value):
 
 
 lines = [
-    "// Generated from data/cheats.bml by win32/generate_kaillera_game_names.py.",
-    "// Only cartridge names and SHA-256 checksums are embedded in the executable.",
+    "// Generated from No-Intro SNES and Satellaview DATs by win32/generate_kaillera_game_names.py.",
     '#include "kaillera_game_names.h"',
     "#include <cstring>",
     "",
@@ -33,7 +53,7 @@ lines = [
     "",
     "static const GameNameEntry game_names[] = {",
 ]
-for digest, name in sorted(entries):
+for digest, name in sorted(entries.items()):
     digest_bytes = ", ".join(f"0x{byte:02x}" for byte in bytes.fromhex(digest))
     lines.append("  {{" + digest_bytes + "}, " + cpp_string(name) + "},")
 lines += [
@@ -44,7 +64,7 @@ lines += [
     "  size_t hi = sizeof(game_names) / sizeof(game_names[0]);",
     "  while (lo < hi) {",
     "    size_t mid = lo + (hi - lo) / 2;",
-    "    int cmp = memcmp(sha256, game_names[mid].sha256, 32);", 
+    "    int cmp = memcmp(sha256, game_names[mid].sha256, 32);",
     "    if (cmp == 0)",
     "      return game_names[mid].name;",
     "    if (cmp < 0)",
@@ -55,5 +75,18 @@ lines += [
     "  return nullptr;",
     "}",
 ]
-OUTPUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
-print(f"Wrote {len(entries)} game names to {OUTPUT}")
+lines += [
+    "",
+    "// A few No-Intro entries have no SHA-256. Use size and CRC only for those.",
+    "const char *KailleraGameNameForCRC(unsigned int size, unsigned int crc) {",
+]
+for (size, crc), name in sorted(fallback.items()):
+    lines.append(f"  if (size == {size} && crc == 0x{crc:08x}u) return {cpp_string(name)};")
+lines += ["  return nullptr;", "}"]
+generated = "\n".join(lines) + "\n"
+if args.check:
+    if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != generated:
+        raise SystemExit(f"{OUTPUT} is out of date")
+else:
+    OUTPUT.write_text(generated, encoding="utf-8")
+print(f"{OUTPUT} contains {len(entries)} SHA-256 and {len(fallback)} size/CRC entries")

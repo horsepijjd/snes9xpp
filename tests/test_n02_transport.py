@@ -48,7 +48,7 @@ void kaillera_error_callback(const char *, ...) {}
         source += f"void {name}({params}) {{ {body} }}\n"
     source += r"""
 int main(int argc, char **argv) {
-    char name[] = "Player", host[] = "127.0.0.1", app[] = "Snes9x++ 0.2";
+    char name[] = "Player", host[] = "127.0.0.1", app[] = "Snes9x++ 0.3";
     assert(argc == 2 && kaillera_core_initialize(0, app, name, 1));
     assert(kaillera_core_connect(host, std::atoi(argv[1])));
     for (int i = 0; i < 10 && !kaillera_logged_in(); ++i) kaillera_step(100);
@@ -119,14 +119,14 @@ def run_server(hello, game):
         raise AssertionError(f"Missing Kaillera opcode {op}")
 
     login, peer = receive(3)
-    assert b"Player\0Snes9x++ 0.2\0\x01" in login
+    assert b"Player\0Snes9x++ 0.3\0\x01" in login
     game.sendto(packet((0, instruction(4, payload=bytes(8)))), peer)
     lobby, _ = receive(7)
     assert b"lobby hello\0" in lobby
     game.sendto(packet((1, instruction(7, b"Player", b"lobby hello\0"))), peer)
     create, _ = receive(10)
     assert b"Test Room\0" in create
-    room = b"Test Room\0Snes9x++ 0.2\0" + struct.pack("<I", 7)
+    room = b"Test Room\0Snes9x++ 0.3\0" + struct.pack("<I", 7)
     game.sendto(packet((2, instruction(10, b"Player", room))), peer)
     receive(17)
     game.sendto(packet((3, instruction(17, payload=struct.pack("<HBB", 0, 1, 1)))), peer)

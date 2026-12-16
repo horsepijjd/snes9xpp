@@ -3819,3 +3819,93 @@ static NSArray<NSString *> *KailleraCells(const std::vector<std::string> &values
 
 @implementation S9xWatchPoint
 @end
+
+
+#include "../net/desktop.h"
+
+// Cocoa owns the controls. Session commands are consumed by the emulation thread.
+extern "C" void S9xDesktopNetplay(NSString *command)
+{
+    if ([command isEqualToString:@"Act as Server"]) return s9desktop::submit("host");
+    if ([command isEqualToString:@"Disconnect from Server"]) return s9desktop::submit("leave");
+    if ([command isEqualToString:@"Start Game"]) return s9desktop::submit("start");
+    NSAlert *panel = [[NSAlert alloc] init];
+    panel.messageText = command;
+    [panel addButtonWithTitle:@"OK"];
+    if ([command isEqualToString:@"Session..."])
+    {
+        panel.informativeText = KailleraString(s9desktop::status());
+        [panel runModal];
+        return;
+    }
+    [panel addButtonWithTitle:@"Cancel"];
+    if ([command isEqualToString:@"Connect to Server..."])
+    {
+        NSTextField *address = [[NSTextField alloc] initWithFrame:NSMakeRect(0,0,320,24)];
+        address.placeholderString = @"Server address or host:port";
+        panel.accessoryView = address;
+        panel.window.initialFirstResponder = address;
+        if ([panel runModal] == NSAlertFirstButtonReturn && address.stringValue.length)
+            s9desktop::submit(std::string("join ")+address.stringValue.UTF8String);
+        return;
+    }
+    if ([command isEqualToString:@"Waiting Games..."])
+    {
+        std::vector<snes9xpp::net::ListedGame> games;
+        auto error = s9desktop::waiting(games);
+        if (!error.empty())
+        {
+            panel.informativeText = KailleraString(error);
+            [panel runModal];
+            return;
+        }
+        NSPopUpButton *list = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0,0,490,26) pullsDown:NO];
+        for (const auto &game : games) [list addItemWithTitle:KailleraString(s9desktop::describe(game))];
+        panel.accessoryView = list;
+        if ([panel runModal] == NSAlertFirstButtonReturn && list.indexOfSelectedItem>=0)
+            s9desktop::join(games[list.indexOfSelectedItem]);
+        return;
+    }
+    auto fields = s9desktop::options();
+    NSView *box = [[NSView alloc] initWithFrame:NSMakeRect(0,0,620,300)];
+    NSMutableArray<NSControl *> *items = [NSMutableArray array];
+    for (size_t i=0; i<fields.size(); ++i)
+    {
+        const auto &field = fields[i];
+        CGFloat x = 312*(i/10), y = 270-30*(i%10);
+        NSTextField *label = [NSTextField labelWithString:KailleraString(field.label)];
+        label.frame = NSMakeRect(x,y,168,22);
+        [box addSubview:label];
+        NSRect rect = NSMakeRect(x+170,y,135,25);
+        NSControl *control;
+        if (field.choices.empty())
+        {
+            control = [[NSTextField alloc] initWithFrame:rect];
+            control.stringValue = KailleraString(field.value);
+        }
+        else
+        {
+            NSPopUpButton *list = [[NSPopUpButton alloc] initWithFrame:rect pullsDown:NO];
+            for (const auto &value : field.choices) [list addItemWithTitle:KailleraString(value)];
+            [list selectItemWithTitle:KailleraString(field.value)];
+            control = list;
+        }
+        [box addSubview:control];
+        [items addObject:control];
+    }
+    panel.accessoryView = box;
+    if ([panel runModal] != NSAlertFirstButtonReturn) return;
+    for (size_t i=0; i<fields.size(); ++i)
+    {
+        NSString *value = fields[i].choices.empty() ? items[i].stringValue :
+            [(NSPopUpButton *)items[i] titleOfSelectedItem];
+        fields[i].value = value.UTF8String;
+    }
+    auto error = s9desktop::configure(fields);
+    if (!error.empty())
+    {
+        NSAlert *warning = [[NSAlert alloc] init];
+        warning.messageText = KailleraString(error);
+        [warning runModal];
+    }
+}
