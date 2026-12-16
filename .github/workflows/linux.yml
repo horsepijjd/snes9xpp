@@ -1,0 +1,64 @@
+name: Linux desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, codex/netplay-03]
+    tags: ['0.*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        port: [gtk, qt, x11, libretro]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned dependencies
+        run: |
+          git submodule update --init third_party/wolfssl
+          if [[ "$PORT" == gtk || "$PORT" == qt ]]; then
+            git submodule update --init external/glslang external/SPIRV-Cross external/vulkan-headers external/cubeb
+          fi
+        env:
+          PORT: ${{ matrix.port }}
+      - name: Install compiler and frontend dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ninja-build gettext libcurl4-openssl-dev libminizip-dev zlib1g-dev libpng-dev libasound2-dev libxinerama-dev libxv-dev libxrandr-dev libpulse-dev portaudio19-dev libgtkmm-3.0-dev libsdl2-dev libwayland-dev libegl-dev libgl-dev qt6-base-private-dev qt6-base-dev libxkbcommon-dev
+      - name: Compile
+        env:
+          PORT: ${{ matrix.port }}
+        run: |
+          mkdir -p artifacts
+          case "$PORT" in
+            gtk|qt)
+              cmake -S "$PORT" -B build/ui -G Ninja -DCMAKE_BUILD_TYPE=Release
+              cmake --build build/ui --parallel 3 --target "snes9x-$PORT"
+              cp "build/ui/snes9x-$PORT" artifacts/
+              ;;
+            x11)
+              (cd unix && touch configure && ./configure --enable-netplay && make -j3)
+              cp unix/snes9x artifacts/
+              ;;
+            libretro)
+              make -C libretro -j3 LTO=
+              cp libretro/*_libretro.so artifacts/
+              ;;
+          esac
+          strip artifacts/*
+          ldd artifacts/* | tee libs.txt
+          ! grep 'not found' libs.txt
+      - name: Test the network engine and catalogue
+        if: matrix.port == 'libretro'
+        run: |
+          python3 win32/generate_kaillera_game_names.py --check
+          cmake --build build/net-libretro --parallel 3 --target net_test
+          build/net-libretro/net_test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.port }}-x86_64
+          path: artifacts/*
+          if-no-files-found: error
