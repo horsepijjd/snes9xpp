@@ -27,6 +27,7 @@ int main(int argc, char *argv[])
 
     QGuiApplication::setDesktopFileName("snes9x-gtk");
 
+#if defined(_WIN32) && QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     if (emu.qtapp->platformName() == "windows")
     {
         if (emu.qtapp->styleHints()->colorScheme() == Qt::ColorScheme::Dark)
@@ -66,6 +67,7 @@ int main(int argc, char *argv[])
             emu.qtapp->setStyle("windowsvista");
         }
     }
+#endif
 
 #ifndef _WIN32
     auto quit_handler = [](int) { QApplication::quit(); };

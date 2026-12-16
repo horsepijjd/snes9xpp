@@ -1388,6 +1388,8 @@ void retro_init(void)
     environ_cb(RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS, &achievements);
 
     memset(&Settings, 0, sizeof(Settings));
+    // Frontends without the Super FX core option still need normal clock speed.
+    Settings.SuperFXClockMultiplier = 100;
     Settings.MouseMaster = TRUE;
     Settings.SuperScopeMaster = TRUE;
     Settings.JustifierMaster = TRUE;
