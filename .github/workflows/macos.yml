@@ -32,6 +32,7 @@ jobs:
           codesign --verify --deep "$app"
           ditto -c -k --keepParent "$app" build/snes9xpp-macos-universal.zip
       - name: Build desktop libretro
+        if: ${{ !cancelled() }}
         run: |
           make -C libretro -j3 NET_BUILD=../build/net-macos LTO= CC="clang -arch x86_64 -arch arm64" CXX="clang++ -arch x86_64 -arch arm64"
           lipo libretro/*libretro*.dylib -verify_arch x86_64 arm64

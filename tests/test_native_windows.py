@@ -220,9 +220,17 @@ def run(exe, udp, directory=None):
                 user.PostMessageW(main, 0x10, 0, 0)
                 proc.wait(timeout=5)
                 processes.clear()
-                proc = subprocess.Popen([folder / exe.name, "fixture.sfc"], cwd=folder)
-                processes.append(proc)
-                main = dialog(proc, "Snes9x++ 0.3 core 1.63")
+                # Cover both joining before a cartridge is loaded and normal play.
+                def legacy_launch(folder):
+                    args = [folder / exe.name]
+                    if not udp:
+                        args.append(str(folder / "fixture.sfc"))
+                    proc = subprocess.Popen(args, cwd=folder)
+                    processes.append(proc)
+                    prefix = "" if udp else "fixture - "
+                    return proc, dialog(proc, prefix + "Snes9x++ 0.3 core 1.63")
+
+                proc, main = legacy_launch(folder)
 
                 def check_menu(legacy):
                     user.GetMenu.restype = w.HMENU
@@ -239,6 +247,9 @@ def run(exe, udp, directory=None):
                 classic = dialog(proc, "Netplay Options")
                 assert user.GetDlgItem(classic, 1096)
                 assert send(user.GetDlgItem(classic, 46701), 0xf0, 0, 0) == 1
+                with socket.socket() as sock:
+                    sock.bind(("127.0.0.1", 0))
+                    port = sock.getsockname()[1]
                 set_text(classic, 1099, str(port))
                 click(classic, 1)
                 user.PostMessageW(main, 0x111, 40078, 0)
@@ -246,12 +257,35 @@ def run(exe, udp, directory=None):
                 assert not user.IsWindowEnabled(main)  # original modal dialog
                 assert read(user.GetDlgItem(connect, 1087)) == str(port)
                 click(connect, 2)
-                if not udp:
-                    user.PostMessageW(main, 0x111, 40077, 0)
-                    note = dialog(proc, "Note")
-                    assert str(port) in read(user.GetDlgItem(note, 65535))
-                    click(note, 1)
-                    user.PostMessageW(main, 0x111, 40079, 0)
+                user.PostMessageW(main, 0x111, 40077, 0)
+                note = dialog(proc, "Note")
+                assert str(port) in read(user.GetDlgItem(note, 65535))
+                user.PostMessageW(note, 0x10, 0, 0)
+                guest, client = legacy_launch(Path(tmp) / "2")
+                user.PostMessageW(client, 0x111, 40080, 0)
+                options = dialog(guest, "Netplay Options")
+                click(options, 46701)
+                click(options, 1)
+                user.PostMessageW(client, 0x111, 40078, 0)
+                connect = dialog(guest, "Connect to Server")
+                set_text(connect, 1086, "127.0.0.1")
+                set_text(connect, 1087, str(port))
+                click(connect, 1)
+
+                def connected():
+                    send(client, 0x211, 0, 0)
+                    state = user.GetMenuState(user.GetMenu(client), 40079, 0)
+                    send(client, 0x212, 0, 0)
+                    return (state & 3) == 0
+
+                wait(connected)
+                time.sleep(2)  # allow the legacy server to send its initial reset
+                assert guest.poll() is None and proc.poll() is None and connected()
+                user.PostMessageW(client, 0x111, 40079, 0)
+                user.PostMessageW(client, 0x10, 0, 0)
+                guest.wait(timeout=5)
+                processes.remove(guest)
+                user.PostMessageW(main, 0x111, 40079, 0)
                 user.PostMessageW(main, 0x111, 40080, 0)
                 classic = dialog(proc, "Netplay Options")
                 click(classic, 46701)
@@ -265,9 +299,10 @@ def run(exe, udp, directory=None):
                 user.PostMessageW(main, 0x10, 0, 0)
                 proc.wait(timeout=5)
             finally:
-                if proc.poll() is None:
-                    proc.kill()
-                    proc.wait()
+                for child in processes:
+                    if child.poll() is None:
+                        child.kill()
+                        child.wait()
 
 
 if __name__ == "__main__":

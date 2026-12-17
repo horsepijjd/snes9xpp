@@ -1,5 +1,5 @@
 #import "S9xKailleraWindow.h"
-#import "../mac-os.h"
+#import <snes9x_framework/snes9x_framework.h>
 #import <dispatch/dispatch.h>
 
 static NSStackView *Stack(NSArray<NSView *> *views, NSUserInterfaceLayoutOrientation orientation)
