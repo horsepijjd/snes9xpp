@@ -229,8 +229,20 @@ static void RememberAddress(const std::string& address)
 	SetCfg(history[0], address);
 }
 
+bool UseLegacyTcp()
+{
+#ifdef NETPLAY_SUPPORT
+	return !NativeActive() && (NativeOptions.LegacyTcp || Settings.NetPlay || Settings.NetPlayServer);
+#else
+	return false;
+#endif
+}
+
 static void InitOptions(HWND dlg)
 {
+#ifndef NETPLAY_SUPPORT
+	ShowWindow(GetDlgItem(dlg, IDC_S9_LEGACY_TCP), SW_HIDE);
+#endif
 	Item(dlg, IDC_FKN_NICK, EM_SETLIMITTEXT, kNickLimit, 0);
 	Item(dlg, IDC_FKN_PORT, EM_SETLIMITTEXT, 5, 0);
 	SetDlgItemInt(dlg, IDC_FKN_PORT, Clamp(NativeOptions.Port, 1024, 65535), FALSE);
@@ -264,22 +276,34 @@ static void UpdateOptions(HWND dlg)
 	const bool idle = !NativeActive();
 	const LobbyInfo lobby = NativeSession().GetLobby();
 	const bool waiting = !idle && !lobby.starting && lobby.phase == Phase::Lobby;
-	const bool state = idle && Checked(dlg, IDC_FKN_STATE);
+	Enable(dlg, IDC_S9_LEGACY_TCP, idle);
+	const bool legacy = idle && Checked(dlg, IDC_S9_LEGACY_TCP);
+	Enable(dlg, IDC_FKN_OPEN_SECURITY, !legacy);
+	Enable(dlg, IDC_FKN_OPEN_DIRECTORY, !legacy);
+	const bool state = idle && !legacy && Checked(dlg, IDC_FKN_STATE);
 	for (int id : { IDC_FKN_PORT, IDC_FKN_NICK, IDC_FKN_PROTOCOL, IDC_FKN_SPECTATE,
 		IDC_FKN_ROM, IDC_FKN_STATE, IDC_FKN_MAX_PLAYERS, IDC_FKN_ROLLBACK, IDC_FKN_SPECTATORS })
-		Enable(dlg, id, idle);
+		Enable(dlg, id, idle && !legacy);
 	Enable(dlg, IDC_FKN_LATE_JOIN, state);
 	Enable(dlg, IDC_FKN_START_STATE, state);
-	Enable(dlg, IDC_FKN_HOST_DELAY, idle || (waiting && lobby.host));
-	Enable(dlg, IDC_FKN_DELAY, idle || (waiting && !lobby.host && lobby.separateDelay &&
+	Enable(dlg, IDC_FKN_HOST_DELAY, (idle && !legacy) || (waiting && lobby.host));
+	Enable(dlg, IDC_FKN_DELAY, (idle && !legacy) || (waiting && !lobby.host && lobby.separateDelay &&
 		lobby.selfSlot > 0 && lobby.selfSlot < kMaxPlayers));
-	Enable(dlg, IDC_FKN_SAME_DELAY, (idle || (waiting && lobby.host)) && MaxPlayers(dlg) > 2);
+	Enable(dlg, IDC_FKN_SAME_DELAY, ((idle && !legacy) || (waiting && lobby.host)) && MaxPlayers(dlg) > 2);
 }
 
 static bool SaveOptions(HWND dlg)
 {
 	if (!NativeActive())
 	{
+		if (Checked(dlg, IDC_S9_LEGACY_TCP))
+		{
+			NativeOptions.LegacyTcp = 1;
+			if (connectWin) DestroyWindow(connectWin);
+			for (HWND child : { directoryWin, advancedWin, securityWin, netwin })
+				if (child) ShowWindow(child, SW_HIDE);
+			return true;
+		}
 		int port = ReadPort(dlg, IDC_FKN_PORT);
 		if (!port) return false;
 		NativeOptions.Port = port;
@@ -341,6 +365,7 @@ static INT_PTR CALLBACK OptionsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM)
 		case IDC_FKN_OPEN_DIRECTORY:
 			ShowChild(directoryWin, IDD_FKN_DIRECTORY, DirectoryProc);
 			return TRUE;
+		case IDC_S9_LEGACY_TCP:
 		case IDC_FKN_MAX_PLAYERS:
 		case IDC_FKN_STATE:
 			UpdateOptions(dlg);
@@ -1001,6 +1026,11 @@ static bool IsLink(const char *text)
 
 static void OpenLink(const char *link)
 {
+	if (UseLegacyTcp())
+	{
+		MessageBoxW(GUI.hWnd, L"Turn off Legacy TCP in Netplay Options to use join links.", L"Netplay", MB_ICONINFORMATION);
+		return;
+	}
 	std::string address, error;
 	Transport transport;
 	if (!ParseJoinLink(link ? link : "", address, transport, error))
@@ -1051,6 +1081,9 @@ void NativeShutdown()
 
 bool NativeCommand(WORD id)
 {
+	// Leave the original commands to the Win32 Snes9x handlers in legacy mode.
+	if (UseLegacyTcp())
+		return id == ID_S9_WAITING_GAMES || id == ID_S9_SESSION;
 	switch (id)
 	{
 	case ID_NETPLAY_SERVER:

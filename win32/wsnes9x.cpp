@@ -1806,9 +1806,6 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     if (NativeActive()) {
       switch (cmd_id) {
       case ID_NETPLAY_KAILLERA_CLIENT:
-      case ID_LEGACY_SERVER:
-      case ID_LEGACY_CONNECT:
-      case ID_LEGACY_OPTIONS:
       case ID_FILE_AUTOSAVE_SRAM:
       case ID_FRAME_ADVANCE:
       case ID_FILE_WRITE_AVI:
@@ -2210,7 +2207,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
       break;
 
 #ifdef NETPLAY_SUPPORT
-    case ID_LEGACY_SERVER:
+    case ID_NETPLAY_SERVER:
       S9xRestoreWindowTitle();
       EnableServer(!Settings.NetPlayServer);
       if (Settings.NetPlayServer) {
@@ -2233,7 +2230,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         }
       }
       break;
-    case ID_LEGACY_CONNECT:
+    case ID_NETPLAY_CONNECT:
       RestoreGUIDisplay();
       if (1 <= DialogBoxParam(g_hInst, MAKEINTRESOURCE(IDD_NETCONNECT), hWnd,
                               DlgNetConnect, (LPARAM)&hostname))
@@ -2250,7 +2247,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 
       RestoreSNESDisplay();
       break;
-    case ID_LEGACY_DISCONNECT:
+    case ID_NETPLAY_DISCONNECT:
       if (Settings.NetPlay) {
         Settings.NetPlay = FALSE;
         S9xNPDisconnect();
@@ -2260,7 +2257,7 @@ LRESULT CALLBACK WinProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         S9xNPStopServer();
       }
       break;
-    case ID_LEGACY_OPTIONS: {
+    case ID_NETPLAY_OPTIONS: {
       bool8 old_netplay_server = Settings.NetPlayServer;
       RestoreGUIDisplay();
       if (1 <= DialogBox(g_hInst, MAKEINTRESOURCE(IDD_NPOPTIONS), hWnd,
@@ -4161,30 +4158,46 @@ static void CheckMenuStates() {
     mii.fState |= MFS_DISABLED;
   SetMenuItemInfo(GUI.hMenu, ID_CHEAT_SEARCH, FALSE, &mii);
 
-  const bool otherSession = Settings.NetPlay || Settings.NetPlayServer ||
-                            S9xKailleraIsClientOpen() || S9xKailleraIsActive();
-  mii.fState = NativeActive() || otherSession ? MFS_DISABLED : 0;
+  const bool classicSession = Settings.NetPlay || Settings.NetPlayServer;
+  const bool busy = classicSession || NativeActive() ||
+                    S9xKailleraIsClientOpen() || S9xKailleraIsActive();
+  mii.fState = busy ? MFS_DISABLED : 0;
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_CONNECT, FALSE, &mii);
-  if (NativeActive() && NativeOptions.Host)
+  if (Settings.NetPlayServer || (NativeActive() && NativeOptions.Host))
     mii.fState = MFS_CHECKED;
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_SERVER, FALSE, &mii);
-  mii.fState = NativeActive() ? 0 : MFS_DISABLED;
+  mii.fState = NativeActive() || classicSession ? 0 : MFS_DISABLED;
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_DISCONNECT, FALSE, &mii);
-  SetMenuItemInfo(GUI.hMenu, ID_S9_SESSION, FALSE, &mii);
 
 #ifdef NETPLAY_SUPPORT
-  if (NativeActive() || (Settings.NetPlay && !Settings.NetPlayServer))
-    mii.fState = MFS_DISABLED;
-  else
-    mii.fState = Settings.NetPlayServer ? MFS_CHECKED : MFS_UNCHECKED;
-  SetMenuItemInfo(GUI.hMenu, ID_LEGACY_SERVER, FALSE, &mii);
-
-  mii.fState = Settings.NetPlay && !Settings.NetPlayServer ? 0 : MFS_DISABLED;
-  SetMenuItemInfo(GUI.hMenu, ID_LEGACY_DISCONNECT, FALSE, &mii);
-
-  mii.fState = NativeActive() || otherSession ? MFS_DISABLED : 0;
-  SetMenuItemInfo(GUI.hMenu, ID_LEGACY_CONNECT, FALSE, &mii);
-
+  // Swap only the protocol-specific commands. Keep the original menu IDs.
+  const bool legacy = UseLegacyTcp();
+  if (legacy != (GetMenuState(GUI.hMenu, ID_NETPLAY_SYNC, MF_BYCOMMAND) != (UINT)-1)) {
+    struct Command { UINT id; LPCTSTR title; };
+    const Command classic[] = {
+      {ID_NETPLAY_SYNC, TEXT("&Re-sync all Clients Using Freeze File Now")},
+      {ID_NETPLAY_ROM, TEXT("&Send ROM Image to Clients Now")},
+      {ID_NETPLAY_SEND_ROM_ON_CONNECT, TEXT("S&end ROM Image to Clients on Connect")},
+      {ID_NETPLAY_SYNC_BY_RESET, TEXT("S&ync Using Reset Game")}
+    };
+    const Command modern[] = {
+      {ID_S9_WAITING_GAMES, TEXT("&Waiting Games...")},
+      {ID_S9_SESSION, TEXT("&Session...")}
+    };
+    for (const auto &item : classic)
+      RemoveMenu(GUI.hMenu, item.id, MF_BYCOMMAND);
+    for (const auto &item : modern)
+      RemoveMenu(GUI.hMenu, item.id, MF_BYCOMMAND);
+    auto insert = [](const Command &item) {
+      InsertMenu(GUI.hMenu, ID_NETPLAY_OPTIONS, MF_BYCOMMAND | MF_STRING,
+                 item.id, item.title);
+    };
+    if (legacy) {
+      for (const auto &item : classic) insert(item);
+    } else {
+      for (const auto &item : modern) insert(item);
+    }
+  }
   mii.fState = NPServer.SendROMImageOnConnect ? MFS_CHECKED : MFS_UNCHECKED;
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_SEND_ROM_ON_CONNECT, FALSE, &mii);
 
@@ -4196,8 +4209,11 @@ static void CheckMenuStates() {
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_ROM, FALSE, &mii);
 #endif
 
+  mii.fState = NativeActive() ? 0 : MFS_DISABLED;
+  SetMenuItemInfo(GUI.hMenu, ID_S9_SESSION, FALSE, &mii);
+
   /* Kaillera: Client button disabled while a session is already active */
-  mii.fState = NativeActive() || S9xKailleraIsActive() ? MFS_DISABLED : 0;
+  mii.fState = classicSession || NativeActive() || S9xKailleraIsActive() ? MFS_DISABLED : 0;
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_KAILLERA_CLIENT, FALSE, &mii);
   mii.fState = 0; /* Options always accessible */
   SetMenuItemInfo(GUI.hMenu, ID_NETPLAY_KAILLERA_OPTIONS, FALSE, &mii);
@@ -8149,25 +8165,8 @@ LRESULT CALLBACK DlgChildSplitProc(HWND hWnd, UINT msg, WPARAM wParam,
 #ifdef NETPLAY_SUPPORT
 INT_PTR CALLBACK DlgNetConnect(HWND hDlg, UINT msg, WPARAM wParam,
                                LPARAM lParam) {
-  //	HKEY hKey;
-  TCHAR defPort[5];
-  TCHAR portTemp[5];
   TCHAR temp[100];
-  //	char temp2[5];
   static TCHAR *hostname;
-  //	unsigned long cbData;
-  //	static int i;
-  if (Settings.Port == 0) {
-    _itot(1996, defPort, 10);
-  } else {
-    _itot(Settings.Port, defPort, 10);
-  }
-
-  WORD chkLength;
-  //	if(RegCreateKeyEx(HKEY_CURRENT_USER,MY_REG_KEY
-  //"\\1.x\\NetPlayServerHistory",0,NULL,REG_OPTION_NON_VOLATILE,KEY_ALL_ACCESS,
-  //NULL, &hKey,NULL) == ERROR_SUCCESS){}
-
   switch (msg) {
   case WM_INITDIALOG:
     WinRefreshDisplay();
@@ -8185,7 +8184,8 @@ INT_PTR CALLBACK DlgNetConnect(HWND hDlg, UINT msg, WPARAM wParam,
                            (LPARAM)GUI.RecentHostNames[i]);
     }
 
-    SendDlgItemMessage(hDlg, IDC_PORTNUMBER, WM_SETTEXT, 0, (LPARAM)defPort);
+    SendDlgItemMessage(hDlg, IDC_PORTNUMBER, EM_SETLIMITTEXT, 5, 0);
+    SetDlgItemInt(hDlg, IDC_PORTNUMBER, Settings.Port ? Settings.Port : 1996, FALSE);
 
     SendDlgItemMessage(hDlg, IDC_HOSTNAME, WM_SETTEXT, 0,
                        (LPARAM)NPCON_ENTERHOST);
@@ -8206,24 +8206,13 @@ INT_PTR CALLBACK DlgNetConnect(HWND hDlg, UINT msg, WPARAM wParam,
     }
     case IDOK: {
 
-      chkLength =
-          (WORD)SendDlgItemMessage(hDlg, IDC_PORTNUMBER, EM_LINELENGTH, 0, 0);
-      *((LPWORD)portTemp) = chkLength;
-      SendDlgItemMessage(hDlg, IDC_PORTNUMBER, EM_GETLINE, 0,
-                         (LPARAM)(LPCTSTR)portTemp);
-
-      if (_ttoi(portTemp) > 65535 || _ttoi(portTemp) < 1024) {
+      const UINT port = GetDlgItemInt(hDlg, IDC_PORTNUMBER, NULL, FALSE);
+      if (port < 1024 || port > 65535) {
         MessageBox(hDlg, TEXT("Port Number needs to be between 1024 and 65535"),
                    TEXT("Error"), MB_OK);
         break;
-      } else {
-        Settings.Port = _ttoi(portTemp);
       }
-      // chkLength = (WORD)
-      // SendDlgItemMessage(hDlg,IDC_HOSTNAME,EM_LINELENGTH,0,0); if(chkLength >
-      // 0)
-      //{
-      // SendDlgItemMessage(hDlg,IDC_HOSTNAME,EM_GETLINE,0,(LPARAM)hostname);
+      Settings.Port = port;
       SendDlgItemMessage(hDlg, IDC_HOSTNAME, WM_GETTEXT, 100, (LPARAM)temp);
       if (!lstrcmp(temp, NPCON_ENTERHOST)) {
         MessageBox(hDlg, NPCON_PLEASE_ENTERHOST, TEXT("Error"), MB_OK);
@@ -8543,19 +8532,14 @@ void MakeExtFile(void) {
 #ifdef NETPLAY_SUPPORT
 INT_PTR CALLBACK DlgNPOptions(HWND hDlg, UINT msg, WPARAM wParam,
                               LPARAM lParam) {
-  TCHAR defPort[5];
   TCHAR username[128];
-  WORD chkLength;
-  if (Settings.Port == 0) {
-    _itot(1996, defPort, 10);
-  } else {
-    _itot(Settings.Port, defPort, 10);
-  }
-
   switch (msg) {
   case WM_INITDIALOG:
     WinRefreshDisplay();
     SetWindowText(hDlg, NPOPT_TITLE);
+    CheckDlgButton(hDlg, IDC_S9_LEGACY_TCP, BST_CHECKED);
+    EnableWindow(GetDlgItem(hDlg, IDC_S9_LEGACY_TCP), !Settings.NetPlay && !Settings.NetPlayServer);
+    EnableWindow(GetDlgItem(hDlg, IDC_ACTASSERVER), !Settings.NetPlay || Settings.NetPlayServer);
     SetDlgItemText(hDlg, IDC_LABEL_PORTNUM, NPOPT_LABEL_PORTNUM);
     SetDlgItemText(hDlg, IDC_LABEL_NETPLAY_USERNAME, NPOPT_LABEL_USERNAME);
     SetDlgItemText(hDlg, IDC_LABEL_PAUSEINTERVAL, NPOPT_LABEL_PAUSEINTERVAL);
@@ -8571,7 +8555,8 @@ INT_PTR CALLBACK DlgNPOptions(HWND hDlg, UINT msg, WPARAM wParam,
     SetDlgItemText(hDlg, IDOK, BUTTON_OK);
     SetDlgItemText(hDlg, IDCANCEL, BUTTON_CANCEL);
 
-    SendDlgItemMessage(hDlg, IDC_PORTNUMBERA, WM_SETTEXT, 0, (LPARAM)defPort);
+    SendDlgItemMessage(hDlg, IDC_PORTNUMBERA, EM_SETLIMITTEXT, 5, 0);
+    SetDlgItemInt(hDlg, IDC_PORTNUMBERA, Settings.Port ? Settings.Port : 1996, FALSE);
     SetDlgItemText(hDlg, IDC_NETPLAY_USERNAME,
                    (TCHAR *)_tFromChar(Settings.NetplayUsername));
     if (Settings.NetPlayServer) {
@@ -8604,21 +8589,18 @@ INT_PTR CALLBACK DlgNPOptions(HWND hDlg, UINT msg, WPARAM wParam,
   case WM_COMMAND:
     switch (LOWORD(wParam)) {
     case IDOK: {
+      const UINT port = GetDlgItemInt(hDlg, IDC_PORTNUMBERA, NULL, FALSE);
+      if (port < 1024 || port > 65535) {
+        MessageBox(hDlg, TEXT("Port Number needs to be between 1024 and 65535"),
+                   TEXT("Error"), MB_OK);
+        break;
+      }
+      Settings.Port = port;
+      NativeOptions.LegacyTcp = IsDlgButtonChecked(hDlg, IDC_S9_LEGACY_TCP) == BST_CHECKED;
       NetPlay.MaxFrameSkip =
           (uint32)SendDlgItemMessage(hDlg, IDC_MAXSPIN, UDM_GETPOS, 0, 0);
       NetPlay.MaxBehindFrameCount =
           (uint32)SendDlgItemMessage(hDlg, IDC_PAUSESPIN, UDM_GETPOS, 0, 0);
-      chkLength =
-          (WORD)SendDlgItemMessage(hDlg, IDC_PORTNUMBERA, EM_LINELENGTH, 0, 0);
-      *((LPWORD)defPort) = chkLength;
-      SendDlgItemMessage(hDlg, IDC_PORTNUMBERA, EM_GETLINE, 0, (LPARAM)defPort);
-      if (_ttoi(defPort) < 1024 || _ttoi(defPort) > 65535) {
-        MessageBox(hDlg, TEXT("Port Number needs to be betweeb 1024 and 65535"),
-                   TEXT("Error"), MB_OK);
-        break;
-      } else {
-        Settings.Port = _ttoi(defPort);
-      }
       GetDlgItemText(hDlg, IDC_NETPLAY_USERNAME, username, COUNT(username));
       strncpy(Settings.NetplayUsername, _tToChar(username),
               sizeof(Settings.NetplayUsername) - 1);
@@ -8628,12 +8610,11 @@ INT_PTR CALLBACK DlgNPOptions(HWND hDlg, UINT msg, WPARAM wParam,
                 sizeof(Settings.NetplayUsername) - 1);
         Settings.NetplayUsername[sizeof(Settings.NetplayUsername) - 1] = '\0';
       }
-      // MessageBox(hDlg,defPort,defPort,MB_OK);
-      Settings.NetPlayServer = IsDlgButtonChecked(hDlg, IDC_ACTASSERVER);
+      Settings.NetPlayServer = NativeOptions.LegacyTcp && IsDlgButtonChecked(hDlg, IDC_ACTASSERVER);
       NPServer.SendROMImageOnConnect = IsDlgButtonChecked(hDlg, IDC_SENDROM);
       NPServer.SyncByReset = IsDlgButtonChecked(hDlg, IDC_SYNCBYRESET);
 
-      EndDialog(hDlg, 0);
+      EndDialog(hDlg, IDOK);
       WinSaveConfigFile();
       return TRUE;
     }

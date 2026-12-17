@@ -3,13 +3,10 @@
 #define IDD_S9_SESSION 46851
 #define ID_S9_WAITING_GAMES 46852
 #define IDD_S9_OPTIONS 46854
-#define ID_LEGACY_SERVER 46855
-#define ID_LEGACY_CONNECT 46856
-#define ID_LEGACY_DISCONNECT 46857
-#define ID_LEGACY_OPTIONS 46858
 
 // Netplay Options and session
 #define IDC_FKN_HOST_DELAY              46700
+#define IDC_S9_LEGACY_TCP             46701
 #define IDC_FKN_SPECTATE                46702
 #define IDC_FKN_LATE_JOIN               46703
 #define IDC_FKN_ROLLBACK                46704

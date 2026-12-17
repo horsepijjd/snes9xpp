@@ -3,6 +3,7 @@
 #include <string>
 
 struct NativeNetOptions {
+    int LegacyTcp = 0;
     int Host = 1;
     char Address[6][1024] = {};
     int Port = 4046;
@@ -32,6 +33,7 @@ struct NativeNetOptions {
 };
 extern NativeNetOptions NativeOptions;
 
+bool UseLegacyTcp();
 bool NativeActive();
 bool NativeInGame();
 bool NativeSilent();

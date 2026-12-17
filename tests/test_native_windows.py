@@ -209,6 +209,59 @@ def run(exe, udp, directory=None):
                 assert read(user.GetDlgItem(connect, 1087)) == str(port)
                 click(connect, 1088)
                 assert not read(user.GetDlgItem(connect, 1086))
+                click(connect, 2)
+
+                # Select original TCP, then confirm it survives a restart.
+                user.PostMessageW(main, 0x111, 40080, 0)
+                options = dialog(proc, "Netplay Options")
+                click(options, 46701)
+                assert not user.IsWindowEnabled(user.GetDlgItem(options, 46711))
+                click(options, 1)
+                user.PostMessageW(main, 0x10, 0, 0)
+                proc.wait(timeout=5)
+                processes.clear()
+                proc = subprocess.Popen([folder / exe.name, "fixture.sfc"], cwd=folder)
+                processes.append(proc)
+                main = dialog(proc, "Snes9x++ 0.3 core 1.63")
+
+                def check_menu(legacy):
+                    user.GetMenu.restype = w.HMENU
+                    user.GetMenuState.argtypes = [w.HMENU, w.UINT, w.UINT]
+                    send(main, 0x211, 0, 0)  # WM_ENTERMENULOOP
+                    menu = user.GetMenu(main)
+                    assert menu
+                    assert (user.GetMenuState(menu, 40082, 0) != -1) == legacy
+                    assert (user.GetMenuState(menu, 46852, 0) != -1) != legacy
+                    send(main, 0x212, 0, 0)
+
+                check_menu(True)
+                user.PostMessageW(main, 0x111, 40080, 0)
+                classic = dialog(proc, "Netplay Options")
+                assert user.GetDlgItem(classic, 1096)
+                assert send(user.GetDlgItem(classic, 46701), 0xf0, 0, 0) == 1
+                set_text(classic, 1099, str(port))
+                click(classic, 1)
+                user.PostMessageW(main, 0x111, 40078, 0)
+                connect = dialog(proc, "Connect to Server")
+                assert not user.IsWindowEnabled(main)  # original modal dialog
+                assert read(user.GetDlgItem(connect, 1087)) == str(port)
+                click(connect, 2)
+                if not udp:
+                    user.PostMessageW(main, 0x111, 40077, 0)
+                    note = dialog(proc, "Note")
+                    assert str(port) in read(user.GetDlgItem(note, 65535))
+                    click(note, 1)
+                    user.PostMessageW(main, 0x111, 40079, 0)
+                user.PostMessageW(main, 0x111, 40080, 0)
+                classic = dialog(proc, "Netplay Options")
+                click(classic, 46701)
+                click(classic, 1)
+                check_menu(False)
+                user.PostMessageW(main, 0x111, 40080, 0)
+                options = dialog(proc, "Netplay Options")
+                assert send(user.GetDlgItem(options, 46711), 0x147, 0, 0) == int(udp)
+                click(options, 2)
+                print("Legacy TCP menu, settings and original dialogs passed", flush=True)
                 user.PostMessageW(main, 0x10, 0, 0)
                 proc.wait(timeout=5)
             finally:

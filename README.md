@@ -32,8 +32,13 @@ This is the official source code repository for the Snes9x++ project.
    Reopen the window with **Netplay → Session** or leave with
    **Netplay → Disconnect from Server**.
 
-For older Snes9x peers, use **Netplay → Legacy TCP**. Kaillera remains
-available from the Netplay menu.
+For older Snes9x peers, disconnect first, then select **Use Legacy TCP** in
+**Netplay → Options** and click **OK**. Reopen **Options** for the original
+port and synchronization settings. **Connect to Server**, **Act as Server**
+and **Disconnect from Server** now use the original Snes9x protocol.
+The classic ROM and resync commands replace Waiting Games and Session.
+Clear **Use Legacy TCP** in the same dialog to restore your modern settings.
+Kaillera remains available from the Netplay menu.
 
 The host can use delay-based play or **Rollback** with an eight-frame prediction
 window. Choose Auto or a fixed delay. Up to four players and eight read-only
@@ -144,7 +149,7 @@ account = "api.snes9x"
 channel = "api"
 ```
 
-With a game loaded, open **Netplay → Chat Options** on Windows, macOS, or the Unix Qt build. On GTK, use **File → Legacy TCP Options → Chat Options**. If you are hosting TCP netplay on Windows or GTK, open it once the room is running. Enter the API base URL, the gateway's name, and the API account's token if configured. Enable Matterbridge and choose **Apply**. Use HTTPS for a remote API that requires a token.
+With a game loaded, open **Netplay → Chat Options** on Windows, macOS, or the Unix Qt build. On GTK, use **File → Netplay Options → Chat Options**. If you are hosting TCP netplay on Windows or GTK, open it once the room is running. Enter the API base URL, the gateway's name, and the API account's token if configured. Enable Matterbridge and choose **Apply**. Use HTTPS for a remote API that requires a token.
 
 On Windows, use the chat hotkey. On GTK, use **File → Send Netplay Chat**. On Qt and macOS, use **Netplay → Send Chat**. Every player in a hosted TCP room uses their usual game chat. Their messages reach the external channels under their player names, and replies appear in the game chat with a `[Matterbridge]` label. The URL and gateway are saved across restarts. The token stays in memory, and bridging must be enabled for each offline or hosted session.
 

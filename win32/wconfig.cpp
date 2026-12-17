@@ -1630,6 +1630,7 @@ void WinRegisterConfigItems() {
 #undef CATEGORY
 #ifdef NETPLAY_SUPPORT
 #define CATEGORY "Netplay"
+  AddInt("LegacyTCP", NativeOptions.LegacyTcp, 0);
   AddInt("NativeHost", NativeOptions.Host, 1);
   AddUtf8("NativeAddress", NativeOptions.Address[0]);
   AddUtf8("NativeAddress1", NativeOptions.Address[1]);
