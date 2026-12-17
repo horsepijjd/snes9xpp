@@ -25,14 +25,13 @@ jobs:
       - name: Build Snes9x++
         run: |
           set -o pipefail
-          xcodebuild -project macosx/snes9x.xcodeproj -scheme snes9x -configuration Release -derivedDataPath build/Xcode -destination 'generic/platform=macOS' ARCHS="x86_64 arm64" ONLY_ACTIVE_ARCH=NO MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO build | tee build/xcode.log
+          xcodebuild -quiet -project macosx/snes9x.xcodeproj -scheme snes9x -configuration Release -derivedDataPath build/Xcode -destination 'generic/platform=macOS' ARCHS="x86_64 arm64" ONLY_ACTIVE_ARCH=NO MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO build | tee build/xcode.log
           app=build/Xcode/Build/Products/Release/Snes9x.app
           lipo "$app/Contents/MacOS/Snes9x" -verify_arch x86_64 arm64
           codesign --force --deep --sign - "$app"
           codesign --verify --deep "$app"
           ditto -c -k --keepParent "$app" build/snes9xpp-macos-universal.zip
       - name: Build desktop libretro
-        if: ${{ !cancelled() }}
         run: |
           make -C libretro -j3 NET_BUILD=../build/net-macos LTO= CC="clang -arch x86_64 -arch arm64" CXX="clang++ -arch x86_64 -arch arm64"
           lipo libretro/*libretro*.dylib -verify_arch x86_64 arm64

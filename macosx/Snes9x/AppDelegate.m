@@ -278,7 +278,6 @@ extern void S9xDesktopNetplay(NSString *command);
     [options addSubview:compressVideo];
     [options addSubview:compressAudio];
     destination.accessoryView = options;
-    destination.accessoryViewDisclosed = YES;
     if ([destination runModal] == NSModalResponseOK &&
         ![self.s9xEngine exportMovie:source.URL toAVI:destination.URL
                        compressVideo:compressVideo.state == NSControlStateValueOn
