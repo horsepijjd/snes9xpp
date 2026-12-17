@@ -161,7 +161,7 @@ static NSTextField *Field(NSString *placeholder, NSString *value)
 @property(nonatomic, strong) NSTextField *lobbyInput, *roomInput;
 @property(nonatomic, strong) NSTextView *lobbyTranscript, *roomTranscript;
 @property(nonatomic, strong) NSPopUpButton *speed;
-@property(nonatomic, strong) NSButton *start, *leave, *kick, *record, *newGame, *joinGame, *play, *open;
+@property(nonatomic, strong) NSButton *start, *leave, *kick, *record, *createGameButton, *joinGame, *play, *open;
 @property(nonatomic, strong) NSButton *hostPeer, *joinPeer, *lobbySend, *roomSend;
 @property(nonatomic, strong) NSTimer *timer;
 @property(nonatomic, strong) NSDictionary *state;
@@ -329,8 +329,8 @@ static NSTextField *Field(NSString *placeholder, NSString *value)
     [lobby addArrangedSubview:top];
     [lobby addArrangedSubview:self.games];
     self.joinGame = [self button:@"Join Game" action:@selector(joinGame:) tag:0];
-    self.newGame = [self button:@"New Game" action:@selector(newGame:) tag:0];
-    AppendTab(self.sessions, @"Lobby", Page(@[lobby, Row(@[self.joinGame, self.newGame, [NSView new]])]));
+    self.createGameButton = [self button:@"New Game" action:@selector(newGame:) tag:0];
+    AppendTab(self.sessions, @"Lobby", Page(@[lobby, Row(@[self.joinGame, self.createGameButton, [NSView new]])]));
     self.lobbyTab = self.sessions.tabViewItems.lastObject;
 
     NSSplitView *room = [NSSplitView new];
@@ -385,7 +385,7 @@ static NSTextField *Field(NSString *placeholder, NSString *value)
     self.open.enabled = loaded;
     self.play.enabled = loaded && self.recordings.selection != nil;
     self.hostPeer.enabled = self.joinPeer.enabled = loaded;
-    self.newGame.enabled = loggedIn && loaded && !room;
+    self.createGameButton.enabled = loggedIn && loaded && !room;
     self.joinGame.enabled = loggedIn && loaded && !room && self.games.selection != nil;
     self.start.enabled = room && !playing && (hosting || peer);
     self.start.title = peer ? ([next[@"ready"] boolValue] ? @"Unready" : @"Ready") : @"Start Game";
