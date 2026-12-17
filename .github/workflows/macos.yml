@@ -3,33 +3,39 @@ on:
   workflow_dispatch:
   push:
     branches: [master, codex/netplay-03]
-    paths-ignore: ['.github/workflows/linux.yml', 'qt/**', 'gtk/**', 'unix/**', 'win32/**', 'tests/test_native_windows.py']
+    paths-ignore: ['.github/workflows/linux.yml', 'qt/**', 'gtk/**', 'unix/**', 'win32/**', 'tests/test_native_windows.py', 'README.md']
 concurrency:
-  group: macos-desktop-${{ github.ref }}
+  group: macos-universal-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   desktop:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - run: git submodule update --init --depth 1 third_party/wolfssl
       - name: Build the portable engine
         run: |
-          cmake -S net -B build/net-macos -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake -S net -B build/net-macos -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
           cmake --build build/net-macos --parallel 3 --target net_test
       - name: Build Snes9x++
         run: |
           set -o pipefail
-          xcodebuild -project macosx/snes9x.xcodeproj -scheme snes9x -configuration Release -derivedDataPath build/Xcode -destination 'generic/platform=macOS' ARCHS=arm64 MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO build | tee build/xcode.log
+          xcodebuild -project macosx/snes9x.xcodeproj -scheme snes9x -configuration Release -derivedDataPath build/Xcode -destination 'generic/platform=macOS' ARCHS="x86_64 arm64" ONLY_ACTIVE_ARCH=NO MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO build | tee build/xcode.log
           app=build/Xcode/Build/Products/Release/Snes9x.app
+          lipo "$app/Contents/MacOS/Snes9x" -verify_arch x86_64 arm64
           codesign --force --deep --sign - "$app"
           codesign --verify --deep "$app"
-          ditto -c -k --keepParent "$app" build/snes9xpp-macos-arm64.zip
+          ditto -c -k --keepParent "$app" build/snes9xpp-macos-universal.zip
       - name: Build desktop libretro
-        run: make -C libretro -j3 NET_BUILD=../build/net-macos LTO=
+        run: |
+          make -C libretro -j3 NET_BUILD=../build/net-macos LTO= CC="clang -arch x86_64 -arch arm64" CXX="clang++ -arch x86_64 -arch arm64"
+          lipo libretro/*libretro*.dylib -verify_arch x86_64 arm64
+          codesign --force --sign - libretro/*libretro*.dylib
       - name: Test networking
         run: |
           build/net-macos/net_test
@@ -37,15 +43,15 @@ jobs:
       - name: Package the app and libretro core
         run: |
           mkdir -p build/pkg
-          ditto -x -k build/snes9xpp-macos-arm64.zip build/pkg
+          ditto -x -k build/snes9xpp-macos-universal.zip build/pkg
           cp libretro/*libretro*.dylib README.md LICENSE build/pkg/
           cp net/COPYING build/pkg/COPYING.netplay
           cp third_party/wolfssl/COPYING build/pkg/COPYING.wolfSSL
-          ditto -c -k build/pkg build/snes9xpp-0.3-macos-arm64.zip
+          ditto -c -k build/pkg build/snes9xpp-0.3-macos-universal.zip
           cd build
-          shasum -a 256 snes9xpp-0.3-macos-arm64.zip > snes9xpp-0.3-macos-arm64.zip.sha256
+          shasum -a 256 snes9xpp-0.3-macos-universal.zip > snes9xpp-0.3-macos-universal.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: macos-arm64
-          path: build/snes9xpp-0.3-macos-arm64.zip*
+          name: macos-universal
+          path: build/snes9xpp-0.3-macos-universal.zip*
           if-no-files-found: error

@@ -86,11 +86,9 @@ else ifeq ($(platform), osx)
    ifeq ($(arch),ppc)
       CXXFLAGS += -DBLARGG_BIG_ENDIAN=1 -D__ppc__
    endif
-   OSXVER = $(shell sw_vers -productVersion | cut -d. -f 2)
-   OSX_GT_MOJAVE = $(shell (( $(OSXVER) >= 14)) && echo "YES")
-   ifneq ($(OSX_GT_MOJAVE),YES)
-	#this breaks compiling on Mac OS Mojave
-      fpic += -mmacosx-version-min=10.1
+   # Let the SDK pick a supported default unless the caller sets a target.
+   ifdef MACOSX_DEPLOYMENT_TARGET
+      fpic += -mmacosx-version-min=$(MACOSX_DEPLOYMENT_TARGET)
    endif
 
 # Nintendo Switch (libnx)
