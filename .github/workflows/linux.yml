@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [master, codex/netplay-03]
+    paths-ignore: ['.github/workflows/macos.yml', 'macosx/**', 'win32/**', 'tests/test_native_windows.py']
 permissions:
   contents: read
 jobs:

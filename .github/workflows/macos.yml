@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [master, codex/netplay-03]
-    paths-ignore: ['.github/workflows/linux.yml', 'qt/**', 'gtk/**', 'unix/**']
+    paths-ignore: ['.github/workflows/linux.yml', 'qt/**', 'gtk/**', 'unix/**', 'win32/**', 'tests/test_native_windows.py']
 concurrency:
   group: macos-desktop-${{ github.ref }}
   cancel-in-progress: true
