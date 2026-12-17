@@ -901,7 +901,10 @@ bool8 S9xNPWaitForHeartBeat() {
 #endif
         S9xNPStopMovie();
         S9xNPDiscardHeartbeats();
-        S9xReset();
+        // Legacy peers can connect before the host picks a cartridge.
+        // Acknowledge the sync, but the core cannot reset without a ROM map.
+        if (S9xNPHasLoadedROM() && !Settings.StopEmulation)
+          S9xReset();
         NetPlay.FrameCount = READ_LONG(&header[3]);
         S9xNPResetJoypadReadPos();
         S9xNPSendReady();
