@@ -250,7 +250,7 @@
 		B71D5F8D1B3C453900030005 /* netplay.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020005 /* netplay.cpp */; };
 		B71D5F8D1B3C453900030006 /* server.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020006 /* server.cpp */; };
 		B71D5F8D1B3C453900030007 /* movie_avi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020007 /* movie_avi.cpp */; };
-		B71D5F8D1B3C453900030008 /* avi_writer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020008 /* avi_writer.cpp */; };
+		C71D5F8D1B3C453900030008 /* avi_writer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C71D5F8D1B3C453900020008 /* avi_writer.cpp */; };
 		B71D5F8D1B3C453900030008 /* directory.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020008 /* directory.cpp */; };
 		B71D5F8D1B3C453900030009 /* krec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C453900020009 /* krec.cpp */; };
 		B71D5F8D1B3C45390003000A /* p2p_core.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B71D5F8D1B3C45390002000A /* p2p_core.cpp */; };
@@ -595,7 +595,7 @@
 		B71D5F8D1B3C453900020005 /* netplay.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = netplay.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C453900020006 /* server.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = server.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C453900020007 /* movie_avi.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = movie_avi.cpp; path = common/movie_avi.cpp; sourceTree = "<group>"; };
-		B71D5F8D1B3C453900020008 /* avi_writer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = avi_writer.cpp; path = common/avi_writer.cpp; sourceTree = "<group>"; };
+		C71D5F8D1B3C453900020008 /* avi_writer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = avi_writer.cpp; path = common/avi_writer.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C453900020008 /* directory.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = directory.cpp; path = kaillera/directory.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C453900020009 /* krec.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = krec.cpp; path = kaillera/krec.cpp; sourceTree = "<group>"; };
 		B71D5F8D1B3C45390002000A /* p2p_core.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = p2p_core.cpp; path = n02/core/p2p_core.cpp; sourceTree = "<group>"; };
@@ -978,7 +978,7 @@
 				B71D5F8D1B3C45390002000A /* p2p_core.cpp */,
 				B71D5F8D1B3C45390002000B /* p2p_instruction.cpp */,
 				B71D5F8D1B3C453900020007 /* movie_avi.cpp */,
-				B71D5F8D1B3C453900020008 /* avi_writer.cpp */,
+				C71D5F8D1B3C453900020008 /* avi_writer.cpp */,
 				B71D5F8D1B3C453900020006 /* server.cpp */,
 				B71D5F8D1B3C453900020005 /* netplay.cpp */,
 				B71D5F8D1B3C453900020004 /* kaillera_core.cpp */,
@@ -1426,7 +1426,7 @@
 				B71D5F8D1B3C45390003000A /* p2p_core.cpp in Sources */,
 				B71D5F8D1B3C45390003000B /* p2p_instruction.cpp in Sources */,
 				B71D5F8D1B3C453900030007 /* movie_avi.cpp in Sources */,
-				B71D5F8D1B3C453900030008 /* avi_writer.cpp in Sources */,
+				C71D5F8D1B3C453900030008 /* avi_writer.cpp in Sources */,
 				B71D5F8D1B3C453900030006 /* server.cpp in Sources */,
 				B71D5F8D1B3C453900030005 /* netplay.cpp in Sources */,
 				B71D5F8D1B3C453900030004 /* kaillera_core.cpp in Sources */,
